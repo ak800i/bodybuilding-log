@@ -107,7 +107,7 @@ class ScreenshotTour {
         click("Close")
 
         clickDesc("Workout overview")
-        waitText("Superset")
+        waitText("Supersets")
         shot("overview")
         back()
 
