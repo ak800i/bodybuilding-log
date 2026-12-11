@@ -1,10 +1,12 @@
 package io.github.ak800i.bodybuildinglog
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -136,10 +139,15 @@ class ScreenshotTour {
         click("Calendar")
         shot("history-calendar")
         click("List")
+        waitText(LegacyFixture.LEGS)
         compose.onAllNodes(hasClickAction() and (hasText(LegacyFixture.PUSH) or hasText(LegacyFixture.PULL) or hasText(LegacyFixture.LEGS)))[0].performClick()
         compose.waitForIdle()
+        waitText("Training time")
         shot("session-detail")
+        swipe()
+        shot("session-detail-scrolled")
         back()
+        waitText("Calendar")
 
         tab("Progress")
         waitText(LegacyFixture.BENCH)
@@ -172,11 +180,15 @@ class ScreenshotTour {
         shot("body")
         swipe()
         shot("body-scrolled")
-        compose.onAllNodes(hasClickAction() and hasText("Biceps"))[0].performClick()
+        waitText("Biceps")
+        compose.onAllNodes(hasClickAction() and hasText("Biceps"))[0].apply { runCatching { performScrollTo() } }.performClick()
         compose.waitForIdle()
+        waitText("Entries")
         shot("measurement-biceps")
         back()
+        waitText("Body measurements")
         click("Add")
+        waitText("Save")
         shot("measurement-add")
         back()
     }
@@ -236,6 +248,10 @@ class ScreenshotTour {
         click(LegacyFixture.BENCH)
         waitText("Records")
         shot("dark-exercise")
+        back()
+        tab("History")
+        click("Calendar")
+        shot("dark-calendar")
     }
 
     @Test
@@ -260,40 +276,58 @@ class ScreenshotTour {
 
     // ------------------------------------------------------------------ helpers
 
+    private fun exists(text: String, substring: Boolean) =
+        compose.onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty()
+
+    /** Waits for [text], scrolling scrollable containers towards it when it is not composed yet. */
     private fun waitText(text: String, substring: Boolean = false, timeout: Long = 15_000) {
-        try {
-            compose.waitUntil(timeout) { compose.onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty() }
-        } catch (e: Throwable) {
-            shot("FAILED-waiting-for-${text.filter(Char::isLetterOrDigit)}")
-            throw e
+        val deadline = System.currentTimeMillis() + timeout
+        while (true) {
+            dismissSystemDialogs()
+            if (runCatching { compose.waitUntil(2_000) { exists(text, substring) } }.isSuccess) return
+            scrollTo(text, substring)
+            if (exists(text, substring)) return
+            if (System.currentTimeMillis() > deadline) {
+                shot("FAILED-waiting-for-${text.filter(Char::isLetterOrDigit)}")
+                throw AssertionError("Timed out waiting for text '$text'")
+            }
         }
     }
 
     private fun click(text: String, substring: Boolean = false) {
         waitText(text, substring)
-        compose.onAllNodesWithText(text, substring)[0].performClick()
+        val node = compose.onAllNodesWithText(text, substring)[0]
+        runCatching { node.performScrollTo() }
+        node.performClick()
         compose.waitForIdle()
     }
 
     private fun clickDesc(description: String) {
+        dismissSystemDialogs()
         compose.waitUntil(15_000) { compose.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithContentDescription(description)[0].performClick()
         compose.waitForIdle()
     }
 
     private fun tab(label: String) {
+        dismissSystemDialogs()
         compose.onNodeWithTag("tab:$label").performClick()
         compose.waitForIdle()
     }
 
     private val verticalScroll = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
 
-    private fun scrollTo(text: String) {
-        compose.onAllNodes(verticalScroll)[0].performScrollToNode(hasText(text))
+    /** Tries every vertically scrollable container until one of them contains [text]. */
+    private fun scrollTo(text: String, substring: Boolean = false) {
+        val count = compose.onAllNodes(verticalScroll).fetchSemanticsNodes().size
+        for (i in 0 until count) {
+            if (runCatching { compose.onAllNodes(verticalScroll)[i].performScrollToNode(hasText(text, substring)) }.isSuccess) break
+        }
         compose.waitForIdle()
     }
 
     private fun swipe() {
+        dismissSystemDialogs()
         val nodes = compose.onAllNodes(verticalScroll)
         if (nodes.fetchSemanticsNodes().isEmpty()) return
         nodes[0].performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f) }
@@ -301,11 +335,36 @@ class ScreenshotTour {
     }
 
     private fun back() {
+        dismissSystemDialogs()
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
     }
 
+    /**
+     * Slow CI emulators sometimes show "<app> isn't responding" for the launcher, which covers the
+     * screen and swallows input. Tap "Wait" on any such system dialog.
+     */
+    private fun dismissSystemDialogs() {
+        val ua = instrumentation.uiAutomation
+        val info = ua.serviceInfo
+        if (info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            ua.serviceInfo = info
+        }
+        repeat(3) {
+            val dialog = ua.windows.mapNotNull { it.root }.firstOrNull { root ->
+                root.packageName?.toString() != app.packageName && root.findAccessibilityNodeInfosByText("isn't responding").isNotEmpty()
+            } ?: return
+            Log.w("ScreenshotTour", "Dismissing system dialog")
+            var target = dialog.findAccessibilityNodeInfosByText("Wait").firstOrNull()
+            while (target != null && !target.isClickable) target = target.parent
+            target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            Thread.sleep(500)
+        }
+    }
+
     private fun shot(name: String) {
+        if (!name.startsWith("FAILED")) dismissSystemDialogs()
         compose.waitForIdle()
         Thread.sleep(600)
         shell("mkdir -p $DIR")

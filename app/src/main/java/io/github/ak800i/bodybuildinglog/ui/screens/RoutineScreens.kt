@@ -1,17 +1,14 @@
 package io.github.ak800i.bodybuildinglog.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -65,6 +61,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -306,15 +304,13 @@ fun RoutineEditorScreen(nav: NavController, routineId: Long) {
                 val letter = letters[item.supersetGroup]
                 val groupedWithNext = letter != null && items.getOrNull(i + 1)?.supersetGroup == item.supersetGroup
                 var menu by remember { mutableStateOf(false) }
+                val stripColor = if (letter != null) MaterialTheme.colorScheme.tertiary else bodyParts[ex?.bodyPartId]?.color?.toColor() ?: MaterialTheme.colorScheme.outline
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.width(6.dp).fillMaxHeight().background(
-                                if (letter != null) MaterialTheme.colorScheme.tertiary else bodyParts[ex?.bodyPartId]?.color?.toColor() ?: MaterialTheme.colorScheme.outline,
-                                RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp),
-                            ),
-                        )
-                        Column(Modifier.weight(1f).padding(start = 12.dp, top = 10.dp, bottom = 10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().drawBehind { drawRect(stripColor, size = Size(6.dp.toPx(), size.height)) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(start = 18.dp, top = 4.dp, bottom = 10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${i + 1}.", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.width(6.dp))
@@ -325,8 +321,36 @@ fun RoutineEditorScreen(nav: NavController, routineId: Long) {
                                         Text("Superset $letter", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                     }
                                 }
+                                Spacer(Modifier.weight(1f))
+                                Box {
+                                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Options") }
+                                    DropdownMenu(menu, { menu = false }) {
+                                        if (i < items.lastIndex && !groupedWithNext) DropdownMenuItem(
+                                            text = { Text("Superset with next") }, leadingIcon = { Icon(Icons.Filled.Link, null) },
+                                            onClick = {
+                                                menu = false
+                                                val next = items[i + 1]
+                                                val g = item.supersetGroup.takeIf { it != 0L } ?: next.supersetGroup.takeIf { it != 0L }
+                                                    ?: ((items.maxOfOrNull { it.supersetGroup } ?: 0L) + 1)
+                                                val old = next.supersetGroup
+                                                items.forEachIndexed { k, it ->
+                                                    if (k == i || k == i + 1 || (old != 0L && it.supersetGroup == old)) items[k] = it.copy(supersetGroup = g)
+                                                }
+                                            },
+                                        )
+                                        if (letter != null) DropdownMenuItem(
+                                            text = { Text("Remove from superset") }, leadingIcon = { Icon(Icons.Filled.LinkOff, null) },
+                                            onClick = { menu = false; items[i] = item.copy(supersetGroup = 0); normalizeGroups() },
+                                        )
+                                        DropdownMenuItem(text = { Text("Replace exercise") }, leadingIcon = { Icon(Icons.Filled.SwapHoriz, null) }, onClick = { menu = false; replacing = i })
+                                        DropdownMenuItem(text = { Text("Remove") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = {
+                                            menu = false
+                                            items.removeAt(i)
+                                            normalizeGroups()
+                                        })
+                                    }
+                                }
                             }
-                            Spacer(Modifier.height(4.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FilterChip(
                                     selected = item.restSeconds > 0, onClick = { restFor = i },
@@ -342,34 +366,6 @@ fun RoutineEditorScreen(nav: NavController, routineId: Long) {
                         }
                         Column {
                             IconButton(enabled = i > 0, onClick = { items.add(i - 1, items.removeAt(i)); normalizeGroups() }) { Icon(Icons.Filled.KeyboardArrowUp, "Move up") }
-                            Box {
-                                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Options") }
-                                DropdownMenu(menu, { menu = false }) {
-                                    if (i < items.lastIndex && !groupedWithNext) DropdownMenuItem(
-                                        text = { Text("Superset with next") }, leadingIcon = { Icon(Icons.Filled.Link, null) },
-                                        onClick = {
-                                            menu = false
-                                            val next = items[i + 1]
-                                            val g = item.supersetGroup.takeIf { it != 0L } ?: next.supersetGroup.takeIf { it != 0L }
-                                                ?: ((items.maxOfOrNull { it.supersetGroup } ?: 0L) + 1)
-                                            val old = next.supersetGroup
-                                            items.forEachIndexed { k, it ->
-                                                if (k == i || k == i + 1 || (old != 0L && it.supersetGroup == old)) items[k] = it.copy(supersetGroup = g)
-                                            }
-                                        },
-                                    )
-                                    if (letter != null) DropdownMenuItem(
-                                        text = { Text("Remove from superset") }, leadingIcon = { Icon(Icons.Filled.LinkOff, null) },
-                                        onClick = { menu = false; items[i] = item.copy(supersetGroup = 0); normalizeGroups() },
-                                    )
-                                    DropdownMenuItem(text = { Text("Replace exercise") }, leadingIcon = { Icon(Icons.Filled.SwapHoriz, null) }, onClick = { menu = false; replacing = i })
-                                    DropdownMenuItem(text = { Text("Remove") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = {
-                                        menu = false
-                                        items.removeAt(i)
-                                        normalizeGroups()
-                                    })
-                                }
-                            }
                             IconButton(enabled = i < items.lastIndex, onClick = { items.add(i + 1, items.removeAt(i)); normalizeGroups() }) { Icon(Icons.Filled.KeyboardArrowDown, "Move down") }
                         }
                     }

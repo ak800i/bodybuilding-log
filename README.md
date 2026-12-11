@@ -1,1 +1,93 @@
-# bodybuilding-log
+# Bodybuilding Log
+
+An Android workout log that does everything
+[Bodybuilding Workout Log](https://play.google.com/store/apps/details?id=zev.bodybuilding_log)
+(`zev.bodybuilding_log`) does. It imports that app's data, and adds in-depth
+statistics and analytics on top. No ads, no account, everything stays on the phone.
+
+**[Download the latest APK](https://github.com/ak800i/bodybuilding-log/releases/latest)**
+(Android 8.0+). Open the downloaded file on your phone and allow installing from
+that source. New releases install over old ones and keep your data.
+
+## Moving over from Bodybuilding Workout Log
+
+1. In the original app, tap **Export** on its home screen. Then pick one of these and choose a folder, for example Downloads:
+   - **Backup for later restoration** writes **`bbworkoutlog.db`**. This is the recommended option: it is encrypted and holds everything, including routines, supersets, comments, difficulty, rest times and measurements.
+   - **Export to CSV** writes **`bodybuilding_log.csv`**, which holds sets only.
+
+   A plain copy of the original's SQLite database also works.
+2. If the file was saved on another device, copy it to this phone.
+3. In this app, open **Import / Export → Import file** and pick the file.
+4. Check the preview: workouts, sets, exercises, routines, measurements and the date range.
+5. Choose **Merge** (keeps existing data and skips duplicate workouts) or **Replace**.
+
+## Features
+
+**Same as the original**
+- Exercises grouped by colour-coded body part. Popular exercises and sample routines are available in one tap.
+- Routines:
+  - rest time and comment per exercise;
+  - supersets;
+  - reorder exercises;
+  - "reuse rest from last workout".
+- Workout screen:
+  - `2/5 #3 Exercise` titles;
+  - weight and reps are pre-filled from your last session;
+  - best 1RM, with the full exercise history below it ("Heaviest only" and "Same routine" filters);
+  - difficulty 1–5 (none = warm-up) and per-set notes;
+  - Save set, Save & next, and superset rotation;
+  - replace an exercise, delete the last set, workout overview, and a %-of-1RM and plate calculator.
+- Rest timer:
+  - six presets plus a custom value, with a smart suggestion;
+  - notification with sound, vibration and auto-continue;
+  - the actual rest taken is stored with the set.
+- Keep screen on, and show over the lock screen.
+- Finish summary: time, weight moved, weight per minute, all-time and past-year records. Share it or save the workout as a routine.
+- History as a list and a calendar. Edit date, time, title or any set; delete workouts.
+- Measurements: weight, body fat, shoulders, chest, waist, hips and neck, plus left/right biceps, forearms, thighs and calves.
+- Settings: 1RM formula (O'Conner, Brzycki, Lander), exclude warm-ups from statistics, rest presets, sounds, and how many recent workouts to show.
+- CSV export in the original's layout, and full backup and restore.
+
+**Better than the original**
+- **Statistics tab:**
+  - pick a period (4 weeks, 3 months, 6 months, 1 year or all time); every total is compared with the previous period;
+  - weekly or monthly workouts, volume, sets and time;
+  - consistency heatmap with current and longest streak;
+  - muscle-group balance;
+  - day-of-week and time-of-day habits;
+  - most-trained exercises;
+  - trends in duration, volume, density and sets;
+  - recent PRs and strongest lifts.
+- **Per-exercise progress:**
+  - charts of estimated 1RM, max weight, volume, reps and duration;
+  - a rep-max table for 1–12 reps;
+  - a PR timeline;
+  - a data table with the best session highlighted.
+- Measurement charts with change, lowest and highest values.
+- Exercise types: weight × reps, reps only (bodyweight, or assisted with negative weight), and timed with a stopwatch.
+- kg/lb and cm/in, with optional conversion of stored values. Configurable plate increment and bar weight.
+- Material 3 light, dark or system theme, with optional dynamic colours.
+
+## Building
+
+Requires JDK 17+ and the Android SDK (platform 35).
+
+```bash
+./gradlew -p core test            # JVM unit tests: import, decryption, analytics, records…
+./gradlew :app:assembleRelease    # signed APK in app/build/outputs/apk/release/
+./gradlew :app:connectedDebugAndroidTest   # on a device/emulator: import tests + screenshot tour
+```
+
+The project has two parts:
+- `core/` is a pure-Kotlin build. It holds everything that doesn't need Android: legacy-backup decryption and mapping, CSV, JSON backups, merging, unit conversion, 1RM formulas, analytics and records.
+- `app/` is the Compose + Room UI.
+
+CI (`.github/workflows/android.yml`) does the following:
+- runs the unit tests;
+- runs the instrumented tests on an emulator and uploads screenshots of every screen;
+- publishes a signed release for every push to `main`.
+
+### Notes
+- `app/release.keystore` is committed on purpose, with password `bodybuilding-log`. Every build is then signed with the same key, so updates install over each other. It is not meant to protect anything. Use your own key if you publish a fork.
+- The original app encrypts its backups with a fixed password embedded in its APK. `LegacyBackupPassword` reproduces it only so that users can read their own exported data.
+- This project is not affiliated with the original app or its author.

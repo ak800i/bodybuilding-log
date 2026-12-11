@@ -329,7 +329,7 @@ fun SessionDetailScreen(nav: NavController, sessionId: Long) {
             }
             item {
                 TileGrid(listOf(
-                    { m -> StatTile("Training time", Fmt.hhmm(session.durationSeconds), m, sub = Fmt.clock(session.durationSeconds)) },
+                    { m -> StatTile("Training time", Fmt.duration(session.durationSeconds), m, sub = Fmt.clock(session.durationSeconds)) },
                     { m -> StatTile("Weight moved", Fmt.volume(volume, unit), m) },
                     { m -> StatTile("Weight / minute", if (session.durationSeconds > 0) Fmt.weight(Math.round(volume / (session.durationSeconds / 60.0) * 10) / 10.0, unit) else "—", m) },
                     { m -> StatTile("Sets · reps", "${sets.size} · ${sets.sumOf { it.reps }}", m, sub = "${grouped.size} exercises") },

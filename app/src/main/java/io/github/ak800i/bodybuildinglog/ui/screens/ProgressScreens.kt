@@ -88,7 +88,8 @@ fun ProgressListScreen(nav: NavController) {
             val bodyParts = data.bodyParts.associateBy { it.id }
             a.topExercises(limit = Int.MAX_VALUE).map { u ->
                 val stats = a.exerciseSessions(u.exercise.id)
-                val (spark, best) = when (u.exercise.type) {
+                val bodyweightOnly = u.exercise.type == ExerciseType.WEIGHT_REPS && stats.all { it.maxWeight == 0.0 }
+                val (spark, best) = when (if (bodyweightOnly) ExerciseType.REPS_ONLY else u.exercise.type) {
                     ExerciseType.WEIGHT_REPS -> stats.map { it.bestOneRm } to Fmt.weight(Math.round((stats.maxOfOrNull { it.bestOneRm } ?: 0.0) * 10) / 10.0, settings.weightUnit)
                     ExerciseType.REPS_ONLY -> stats.map { it.maxReps.toDouble() } to "${stats.maxOfOrNull { it.maxReps } ?: 0} reps"
                     ExerciseType.TIME -> stats.map { it.maxDurationSeconds.toDouble() } to Fmt.clock((stats.maxOfOrNull { it.maxDurationSeconds } ?: 0).toLong())
@@ -219,8 +220,9 @@ fun ExerciseProgressScreen(nav: NavController, exerciseId: Long) {
 @Composable
 private fun ChartsTab(exercise: Exercise, an: ExerciseAnalysis, unit: WeightUnit, padding: PaddingValues) {
     var period by rememberSaveable { mutableStateOf(Period.ALL) }
-    val metrics = Metric.forType(exercise.type)
-    var metric by rememberSaveable(exercise.type) { mutableStateOf(metrics.first()) }
+    val bodyweightOnly = exercise.type == ExerciseType.WEIGHT_REPS && an.stats.all { it.maxWeight == 0.0 }
+    val metrics = if (bodyweightOnly) Metric.forType(ExerciseType.REPS_ONLY) else Metric.forType(exercise.type)
+    var metric by rememberSaveable(exercise.type, bodyweightOnly) { mutableStateOf(metrics.first()) }
     val from = period.from()
     val stats = an.stats.filter { from == null || it.timestamp >= from }
     LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {

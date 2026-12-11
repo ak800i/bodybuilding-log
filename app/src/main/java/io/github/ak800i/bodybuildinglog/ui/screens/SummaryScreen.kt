@@ -161,7 +161,7 @@ fun SummaryContent(s: SessionSummary, data: DataBundle, unit: WeightUnit) {
         Text("${Fmt.dateLong(s.session.startTime)} · ${Fmt.time(s.session.startTime)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     TileGrid(listOf(
-        { m -> StatTile("Training time", Fmt.hhmm(s.durationSeconds), m, sub = Fmt.clock(s.durationSeconds)) },
+        { m -> StatTile("Training time", Fmt.duration(s.durationSeconds), m, sub = Fmt.clock(s.durationSeconds)) },
         { m -> StatTile("Weight moved", Fmt.volume(s.volume, unit), m) },
         { m -> StatTile("Weight / minute", Fmt.weight(Math.round(s.volumePerMinute * 10) / 10.0, unit), m) },
         { m -> StatTile("Sets · reps", "${s.sets} · ${s.reps}", m, sub = "${s.exercises} exercises") },

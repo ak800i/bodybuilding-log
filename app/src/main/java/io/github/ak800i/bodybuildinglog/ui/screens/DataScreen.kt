@@ -143,7 +143,7 @@ fun DataScreen(nav: NavController) {
                 Bullet("Backups made by this app (.json)")
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "In the original app, create a backup or CSV export from its Export screen, save or share the file to this phone (Downloads, Drive…), then tap Import and pick it.",
+                    "In the original app tap Export → \"Backup for later restoration\" (or \"Export to CSV\") and choose a folder such as Downloads. Then tap Import file here and pick bbworkoutlog.db from that folder.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))

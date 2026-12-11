@@ -66,7 +66,9 @@ fun recordKindLabel(kind: RecordKind): String = when (kind) {
 
 /** Value and improvement text for a record, e.g. "105 kg" / "+2.5 kg". */
 fun recordText(r: Record, unit: WeightUnit): Pair<String, String> = when (r.kind) {
-    RecordKind.BEST_ONE_RM, RecordKind.MAX_WEIGHT, RecordKind.VOLUME ->
+    RecordKind.BEST_ONE_RM ->
+        "${Fmt.num1(r.value)} ${unit.label}" to (r.previous?.let { Fmt.delta(Math.round((r.value - it) * 10) / 10.0, " ${unit.label}") } ?: "first time")
+    RecordKind.MAX_WEIGHT, RecordKind.VOLUME ->
         Fmt.weight(r.value, unit) to (r.previous?.let { Fmt.delta(r.value - it, " ${unit.label}") } ?: "first time")
     RecordKind.REPS_AT_WEIGHT -> "${r.value.toInt()} reps @ ${Fmt.weight(r.weight ?: 0.0, unit)}" to "+${r.extraReps ?: 0} reps"
     RecordKind.MAX_REPS -> "${r.value.toInt()} reps" to (r.previous?.let { Fmt.delta(r.value - it, " reps") } ?: "first time")

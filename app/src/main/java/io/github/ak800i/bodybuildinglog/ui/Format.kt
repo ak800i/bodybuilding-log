@@ -38,6 +38,9 @@ object Fmt {
 
     fun weight(v: Double, unit: WeightUnit) = "${num(v)} ${unit.label}"
 
+    /** Rounded to one decimal: 156.19 → "156.2". */
+    fun num1(v: Double): String = num(Math.round(v * 10) / 10.0)
+
     /** Large volumes: 12,340 kg, 1.2M kg. */
     fun volume(v: Double, unit: WeightUnit): String = when {
         abs(v) >= 10_000_000 -> "${one(v / 1_000_000)}M ${unit.label}"
@@ -71,9 +74,6 @@ object Fmt {
             else -> "${seconds}s"
         }
     }
-
-    /** Original "Training time" format: HH:mm. */
-    fun hhmm(seconds: Long): String = "%02d:%02d".format(seconds / 3600, (seconds % 3600) / 60)
 
     /** 45 → "45s", 120 → "2 min", 90 → "1:30". */
     fun rest(seconds: Int): String = when {

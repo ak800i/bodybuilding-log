@@ -90,9 +90,12 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 3
+          ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            adb shell settings put global hide_error_dialogs 1
             adb shell svc power stayon true
             adb shell input keyevent 82
             adb shell settings put global sysui_demo_allowed 1
@@ -101,6 +104,8 @@ jobs:
             adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
             adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
             adb shell rm -rf /data/local/tmp/screenshots
+            sleep 30
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             ./gradlew :app:connectedDebugAndroidTest --stacktrace || touch /tmp/tests-failed
             mkdir -p /tmp/ui && adb pull /data/local/tmp/screenshots /tmp/ui/ || true
             adb logcat -d > /tmp/ui/logcat.txt || true

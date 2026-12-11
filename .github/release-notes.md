@@ -7,7 +7,7 @@
 Updates install over the previous version and keep your data. Every release is signed with the same key.
 
 ### Bring your data from Bodybuilding Workout Log
-In the original app, export or back up your data. You get either the `bbworkoutlog.db` backup or the `bodybuilding_log.csv` export. Copy the file to the phone, then open **Import / Export → Import file** in this app. You'll see a preview before anything is written, and you can merge it with existing data or replace it.
+In the original app, tap **Export → Backup for later restoration** and choose a folder; this writes `bbworkoutlog.db`. **Export to CSV** works too. Then open **Import / Export → Import file** in this app and pick the file. You'll see a preview before anything is written, and you can merge it with existing data or replace it.
 
 ### Highlights
 - Log workouts the same way as before: routines, supersets, rest timer with notification, history, records, measurements.
