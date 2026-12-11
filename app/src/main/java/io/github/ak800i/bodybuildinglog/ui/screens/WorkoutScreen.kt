@@ -105,6 +105,8 @@ private data class RestRequest(val setId: Long, val suggested: Int, val nextLabe
 fun WorkoutScreen(nav: NavController) {
     val data = rememberData()
     var finishing by remember { mutableStateOf(false) }
+    // Owned by this outer screen: WorkoutContent leaves the composition as soon as finishing starts.
+    val finishScope = rememberUiScope()
     val context = LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -125,11 +127,14 @@ fun WorkoutScreen(nav: NavController) {
         }
         return
     }
-    WorkoutContent(nav, data, session) { finishing = true }
+    WorkoutContent(nav, data, session) { block ->
+        finishing = true
+        finishScope.launch { block() }
+    }
 }
 
 @Composable
-private fun WorkoutContent(nav: NavController, data: DataBundle, session: Session, onFinishing: () -> Unit) {
+private fun WorkoutContent(nav: NavController, data: DataBundle, session: Session, onFinishing: (suspend () -> Unit) -> Unit) {
     val container = LocalContainer.current
     val settings = LocalSettings.current
     val scope = rememberUiScope()
@@ -168,8 +173,7 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
     val rest by container.restTimer.state.collectAsStateWithLifecycle()
 
     fun finish() {
-        onFinishing()
-        scope.launch {
+        onFinishing {
             container.restTimer.cancel()
             container.settings.update { it.copy(activeExerciseId = 0) }
             if (container.repo.finishSession(session.id)) {
@@ -334,8 +338,7 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
         ConfirmDialog(
             "Discard workout?", "This workout and its ${sessionSets.size} logged sets will be deleted.", "Discard",
             onConfirm = {
-                onFinishing()
-                scope.launch {
+                onFinishing {
                     container.restTimer.cancel()
                     container.settings.update { it.copy(activeExerciseId = 0) }
                     container.repo.deleteSession(session.id)
