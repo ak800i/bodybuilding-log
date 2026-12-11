@@ -31,9 +31,11 @@ import androidx.test.rule.GrantPermissionRule
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.model.DefaultBodyParts
 import io.github.ak800i.bodybuildinglog.data.AppSettings
+import io.github.ak800i.bodybuildinglog.data.SettingsStore
 import io.github.ak800i.bodybuildinglog.data.ThemeMode
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
@@ -343,6 +345,44 @@ class ScreenshotTour {
         back()
         waitText("on average")
         compose.waitUntil(10_000) { !exists("left out", true) }
+    }
+
+    @Test
+    fun i_customLongWorkoutCutoff() {
+        TestData.loadFixture(app, ::quietSettings)
+        start("i")
+        waitText("Start workout")
+        clickDesc("Settings")
+        click("Ignore long workouts")
+        click("Custom…")
+        compose.onNodeWithText("Hours, e.g. 4.5 or 4:30").performTextReplacement("4:30")
+        click("Save")
+        waitText("Over 4h 30m")
+
+        requireNotNull(scenario).recreate()
+        compose.waitForIdle()
+        waitText("Over 4h 30m")
+        val saved = runBlocking { SettingsStore(app).current() }
+        assertEquals(270, saved.longWorkoutMinutes)
+        val data = runBlocking { app.container.repo.snapshot() }
+        assertEquals(1, saved.analytics(data).overview().ignoredDurations)
+        shot("custom-cutoff-persisted")
+        back()
+        tab("Stats")
+        waitText("longer than 4h 30m", substring = true)
+        shot("custom-cutoff-stats")
+
+        tab("Home")
+        clickDesc("Settings")
+        click("Ignore long workouts")
+        click("Never")
+        back()
+        tab("Stats")
+        waitText("Training time")
+        compose.waitUntil(10_000) { !exists("longer than", true) }
+        val uncapped = runBlocking { SettingsStore(app).current() }.analytics(data)
+        assertEquals(0, uncapped.overview().ignoredDurations)
+        assertEquals(data.sessions.sumOf { it.durationSeconds }, uncapped.overview().totalDurationSeconds)
     }
 
     // ------------------------------------------------------------------ helpers

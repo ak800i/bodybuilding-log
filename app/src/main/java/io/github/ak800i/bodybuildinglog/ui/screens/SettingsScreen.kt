@@ -230,7 +230,7 @@ fun SettingsScreen(nav: NavController) {
             "Hours, e.g. 4.5 or 4:30",
             onConfirm = { t ->
                 val minutes = parseHours(t)
-                if (minutes == null || minutes !in 30..48 * 60) scope.launch { snackbar.showSnackbar("Enter a time between 0:30 and 48:00") }
+                if (minutes == null) scope.launch { snackbar.showSnackbar("Enter a time between 0:30 and 48:00") }
                 else update { it.copy(longWorkoutMinutes = minutes) }
             },
             onDismiss = { editingNumber = null }, keyboardType = KeyboardType.Text,
@@ -254,14 +254,18 @@ private const val CUSTOM = -1
 
 private fun longWorkoutLabel(minutes: Int) = if (minutes <= 0) "Never" else "Over ${Fmt.hours(minutes)}"
 
-/** "4:30" (h:mm) or a number of hours such as "4.5"; returns minutes. */
-private fun parseHours(text: String): Int? {
+/** A cutoff from 30 minutes to 48 hours, entered as h:mm or decimal hours. */
+internal fun parseHours(text: String): Int? {
     val t = text.trim().removeSuffix("h").trim()
-    if (':' in t) {
+    val minutes = if (':' in t) {
         val (h, m) = t.split(':', limit = 2).map { it.trim().toIntOrNull() ?: return null }
-        return if (m in 0..59 && h >= 0) h * 60 + m else null
+        if (h !in 0..48 || m !in 0..59) return null
+        h * 60 + m
+    } else {
+        val hours = parseNumber(t)?.takeIf { it in 0.5..48.0 } ?: return null
+        Math.round(hours * 60).toInt()
     }
-    return parseNumber(t)?.takeIf { it >= 0 }?.let { Math.round(it * 60).toInt() }
+    return minutes.takeIf { it in 30..48 * 60 }
 }
 
 private fun defaultStep(u: WeightUnit) = if (u == WeightUnit.LB) 5.0 else 2.5
