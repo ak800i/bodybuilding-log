@@ -50,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +73,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.ExerciseEditDialog
 import io.github.ak800i.bodybuildinglog.ui.components.LoadingBox
 import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
 import io.github.ak800i.bodybuildinglog.ui.components.label
+import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.launch
 
@@ -88,7 +88,7 @@ private fun isProtected(bp: BodyPart) = bp.id == DefaultBodyParts.OTHER_ID || bp
 fun ExercisesScreen(nav: NavController) {
     val data = rememberData()
     val container = LocalContainer.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     val snackbar = remember { SnackbarHostState() }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -114,7 +114,7 @@ fun ExercisesScreen(nav: NavController) {
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New exercise") })
+            ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Filled.Add, "New exercise") }, text = { Text("New exercise") })
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->

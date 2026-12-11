@@ -77,6 +77,6 @@ fun recordText(r: Record, unit: WeightUnit): Pair<String, String> = when (r.kind
 
 /** Short description of a set for an exercise type, including the unit when weight matters. */
 fun setText(s: LoggedSet, type: ExerciseType, unit: WeightUnit): String = when (type) {
-    ExerciseType.WEIGHT_REPS -> "${Fmt.num(s.weight)} ${unit.label} × ${s.reps}"
+    ExerciseType.WEIGHT_REPS -> if (s.weight == 0.0) "${s.reps} reps" else "${Fmt.num(s.weight)} ${unit.label} × ${s.reps}"
     else -> Fmt.set(s, type)
 }

@@ -77,7 +77,7 @@ fun MeasurementsScreen(nav: NavController) {
     Scaffold(
         topBar = { AppTopBar("Body measurements") },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add") })
+            ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, "Add") }, text = { Text("Add") })
         },
     ) { padding ->
         if (data == null) {
@@ -155,7 +155,7 @@ fun MeasurementDetailScreen(nav: NavController, typeName: String) {
     Scaffold(
         topBar = { AppTopBar(type.label, onBack = { nav.popBackStack() }, subtitle = unit) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add") })
+            ExtendedFloatingActionButton(onClick = { adding = true }, icon = { Icon(Icons.Filled.Add, "Add") }, text = { Text("Add") })
         },
     ) { padding ->
         if (data == null) {

@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +49,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.EmptyState
 import io.github.ak800i.bodybuildinglog.ui.components.LoadingBox
 import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
 import io.github.ak800i.bodybuildinglog.ui.components.SectionHeader
+import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -58,7 +58,7 @@ import java.time.LocalDate
 fun StartWorkoutScreen(nav: NavController) {
     val container = LocalContainer.current
     val data = rememberData()
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     var pending by remember { mutableStateOf<Long?>(null) }
     var pendingEmpty by remember { mutableStateOf(false) }
 

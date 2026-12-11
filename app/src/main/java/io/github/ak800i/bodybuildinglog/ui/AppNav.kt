@@ -38,7 +38,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +57,7 @@ import androidx.navigation.navArgument
 import io.github.ak800i.bblog.core.model.Session
 import io.github.ak800i.bodybuildinglog.data.AppSettings
 import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
+import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.screens.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -108,7 +108,7 @@ fun AppNav() {
     val data by container.repo.data.collectAsStateWithLifecycle()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     val active = data?.sessions?.lastOrNull { !it.finished }
 
     // Offer to resume an unfinished workout once per app start.

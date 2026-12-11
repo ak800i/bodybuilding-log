@@ -142,6 +142,17 @@ class AnalyticsTest {
     }
 
     @Test
+    fun severalPrsInOneSessionCountOnce() {
+        val b = HistoryBuilder()
+        b.session(mon, 30, null, "x", t(1, 100.0, 5))
+        b.session(mon.plusDays(2), 30, null, "x", t(1, 100.0, 6), t(1, 100.0, 8), t(1, 90.0, 5))
+        val prs = Analytics(b.build(), b.zone, OneRmFormula.OCONNER).oneRmPrTimeline(1)
+        assertEquals(listOf(5, 8), prs.map { it.set.reps })
+        assertEquals(112.5, prs.last().previous!!, 1e-9)
+        assertEquals(1, Analytics(b.build(), b.zone, OneRmFormula.OCONNER).recentPrs().size)
+    }
+
+    @Test
     fun warmupSetsExcludedWhenEnabled() {
         val b = HistoryBuilder()
         b.session(mon, 30, null, "x", t(1, 40.0, 10), difficulty = 0)

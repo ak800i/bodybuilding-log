@@ -45,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,7 +79,7 @@ fun ExercisePickerDialog(
     exclude: Set<Long> = emptySet(),
 ) {
     val container = LocalContainer.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     var query by remember { mutableStateOf("") }
     val checked = remember { mutableStateListOf<Long>() }
     var creating by remember { mutableStateOf(false) }
@@ -250,7 +249,8 @@ fun ExerciseEditDialog(
                         SegmentedButton(
                             selected = type == t, onClick = { type = t },
                             shape = SegmentedButtonDefaults.itemShape(i, ExerciseType.entries.size),
-                        ) { Text(t.label, maxLines = 1) }
+                            icon = {},
+                        ) { Text(if (t == ExerciseType.WEIGHT_REPS) "Weight" else t.label, maxLines = 1) }
                     }
                 }
                 Text(

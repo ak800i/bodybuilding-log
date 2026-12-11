@@ -193,16 +193,26 @@ class Analytics(
         }
     }
 
-    /** Every time the estimated 1RM of [exerciseId] improved (first entry is the baseline, previous = null). */
+    /**
+     * Every session in which the estimated 1RM of [exerciseId] improved (first entry is the baseline, previous = null).
+     * Several improvements within one session count once, as the session's best set against the prior best.
+     */
     fun oneRmPrTimeline(exerciseId: Long): List<PrEvent> {
         val ex = exercises[exerciseId] ?: return emptyList()
         val out = mutableListOf<PrEvent>()
         var best: Double? = null
+        var bestBeforeSession: Double? = null
+        var session: Long? = null
         for (set in exerciseSets(exerciseId)) {
             if (set.reps <= 0) continue
+            if (set.sessionId != session) {
+                session = set.sessionId
+                bestBeforeSession = best
+            }
             val v = oneRm(set)
             if (best == null || v > best + 1e-9) {
-                out += PrEvent(ex, set, v, best, set.timestamp)
+                if (out.lastOrNull()?.set?.sessionId == set.sessionId) out.removeAt(out.lastIndex)
+                out += PrEvent(ex, set, v, bestBeforeSession, set.timestamp)
                 best = v
             }
         }

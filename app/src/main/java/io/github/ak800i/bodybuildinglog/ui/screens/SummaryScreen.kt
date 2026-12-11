@@ -38,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +68,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.SectionCard
 import io.github.ak800i.bodybuildinglog.ui.components.StatTile
 import io.github.ak800i.bodybuildinglog.ui.components.TextInputDialog
 import io.github.ak800i.bodybuildinglog.ui.components.TileGrid
+import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,7 +81,7 @@ fun SummaryScreen(nav: NavController, sessionId: Long) {
     val settings = LocalSettings.current
     val data = rememberData()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     val snackbar = remember { SnackbarHostState() }
     val layer = rememberGraphicsLayer()
     var saveAs by remember { mutableStateOf(false) }

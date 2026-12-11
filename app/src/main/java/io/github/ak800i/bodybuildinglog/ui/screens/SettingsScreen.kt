@@ -41,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +63,7 @@ import io.github.ak800i.bodybuildinglog.ui.Routes
 import io.github.ak800i.bodybuildinglog.ui.components.AppTopBar
 import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
 import io.github.ak800i.bodybuildinglog.ui.components.TextInputDialog
+import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import kotlinx.coroutines.launch
 
 @Composable
@@ -71,7 +71,7 @@ fun SettingsScreen(nav: NavController) {
     val container = LocalContainer.current
     val settings = LocalSettings.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     val snackbar = remember { SnackbarHostState() }
     fun update(f: (AppSettings) -> AppSettings) { scope.launch { container.settings.update(f) } }
 

@@ -187,7 +187,7 @@ class ScreenshotTour {
         shot("measurement-biceps")
         back()
         waitText("Body measurements")
-        click("Add")
+        clickDesc("Add")
         waitText("Save")
         shot("measurement-add")
         back()

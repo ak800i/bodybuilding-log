@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -60,7 +62,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -92,6 +93,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
 import io.github.ak800i.bodybuildinglog.ui.components.NumberStepper
 import io.github.ak800i.bodybuildinglog.ui.components.SectionCard
 import io.github.ak800i.bodybuildinglog.ui.components.SetEditDialog
+import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import io.github.ak800i.bodybuildinglog.ui.theme.DifficultyColors
 import kotlinx.coroutines.launch
@@ -130,7 +132,7 @@ fun WorkoutScreen(nav: NavController) {
 private fun WorkoutContent(nav: NavController, data: DataBundle, session: Session, onFinishing: () -> Unit) {
     val container = LocalContainer.current
     val settings = LocalSettings.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     val snackbar = remember { SnackbarHostState() }
     val unit = settings.weightUnit
 
@@ -582,7 +584,7 @@ private fun ExercisePane(
     }
 }
 
-/** "#1  80 kg × 8   ·1:30·  note" with a difficulty dot. */
+/** "#1  80 kg × 8   ⏱1:30  note" with a difficulty dot. */
 @Composable
 fun SetLine(s: LoggedSet, type: ExerciseType, unit: io.github.ak800i.bodybuildinglog.data.WeightUnit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -591,8 +593,10 @@ fun SetLine(s: LoggedSet, type: ExerciseType, unit: io.github.ak800i.bodybuildin
         Spacer(Modifier.width(8.dp))
         Text(setText(s, type, unit), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
         if (s.restSeconds > 0) {
-            Spacer(Modifier.width(8.dp))
-            Text("·${Fmt.rest(s.restSeconds)}·", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(10.dp))
+            Icon(Icons.Filled.Timer, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(2.dp))
+            Text(Fmt.rest(s.restSeconds), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (s.notes.isNotBlank()) {
             Spacer(Modifier.width(8.dp))
@@ -616,7 +620,7 @@ private fun SaveBar(
 ) {
     val container = LocalContainer.current
     val settings = LocalSettings.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     val exId = current.exerciseId
     val type = data.exercises.firstOrNull { it.id == exId }?.type ?: ExerciseType.WEIGHT_REPS
     val draft = WorkoutDraft.forExercise(exId)

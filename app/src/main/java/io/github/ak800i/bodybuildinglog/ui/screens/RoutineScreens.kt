@@ -57,7 +57,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +82,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.ExercisePickerDialog
 import io.github.ak800i.bodybuildinglog.ui.components.LoadingBox
 import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
 import io.github.ak800i.bodybuildinglog.ui.components.TextInputDialog
+import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -91,12 +91,12 @@ import java.time.LocalDate
 fun RoutinesScreen(nav: NavController) {
     val data = rememberData()
     val container = LocalContainer.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     var deleting by remember { mutableStateOf<Routine?>(null) }
     Scaffold(
         topBar = { AppTopBar("Routines", onBack = { nav.popBackStack() }) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { nav.navigate(Routes.routine(0)) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New routine") })
+            ExtendedFloatingActionButton(onClick = { nav.navigate(Routes.routine(0)) }, icon = { Icon(Icons.Filled.Add, "New routine") }, text = { Text("New routine") })
         },
     ) { padding ->
         if (data == null) {
@@ -204,7 +204,7 @@ fun RoutineEditorScreen(nav: NavController, routineId: Long) {
     val data = rememberData()
     val container = LocalContainer.current
     val settings = LocalSettings.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     var loaded by remember { mutableStateOf(false) }
     var initial by remember { mutableStateOf(EditorState("", false, "", emptyList())) }
     var name by remember { mutableStateOf("") }
@@ -312,16 +312,17 @@ fun RoutineEditorScreen(nav: NavController, routineId: Long) {
                     ) {
                         Column(Modifier.weight(1f).padding(start = 18.dp, top = 4.dp, bottom = 10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${i + 1}.", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.width(6.dp))
-                                Text(ex?.name ?: "Unknown exercise", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                if (letter != null) {
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${i + 1}.", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(Modifier.width(6.dp))
-                                    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.tertiaryContainer) {
-                                        Text("Superset $letter", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                    Text(ex?.name ?: "Unknown exercise", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                    if (letter != null) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.tertiaryContainer) {
+                                            Text("Superset $letter", style = MaterialTheme.typography.labelSmall, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                        }
                                     }
                                 }
-                                Spacer(Modifier.weight(1f))
                                 Box {
                                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Options") }
                                     DropdownMenu(menu, { menu = false }) {

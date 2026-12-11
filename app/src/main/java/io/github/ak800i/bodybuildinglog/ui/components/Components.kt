@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -69,8 +70,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 val LocalContainer = staticCompositionLocalOf<AppContainer> { error("No container") }
+
+/** UI coroutine scope that always resumes on the main thread, so navigation after suspending calls is safe. */
+@Composable
+fun rememberUiScope(): CoroutineScope = rememberCoroutineScope { Dispatchers.Main.immediate }
 
 @Composable
 fun AppTopBar(

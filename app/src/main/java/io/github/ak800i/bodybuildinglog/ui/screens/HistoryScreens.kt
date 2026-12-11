@@ -54,7 +54,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +88,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.SetEditDialog
 import io.github.ak800i.bodybuildinglog.ui.components.StatTile
 import io.github.ak800i.bodybuildinglog.ui.components.TextInputDialog
 import io.github.ak800i.bodybuildinglog.ui.components.TileGrid
+import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -283,7 +283,7 @@ fun SessionDetailScreen(nav: NavController, sessionId: Long) {
     val container = LocalContainer.current
     val settings = LocalSettings.current
     val data = rememberData()
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     val snackbar = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -357,16 +357,19 @@ fun SessionDetailScreen(nav: NavController, sessionId: Long) {
             items(grouped, key = { it.key }) { (exId, list) ->
                 val ex = exercises[exId]
                 val type = ex?.type ?: ExerciseType.WEIGHT_REPS
+                val weighted = type == ExerciseType.WEIGHT_REPS && list.any { it.weight != 0.0 }
                 SectionCard(contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 14.dp, bottom = 8.dp)) {
                     Row(Modifier.clickable { nav.navigate(Routes.exerciseProgress(exId)) }.padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         ColorDot(bodyParts[ex?.bodyPartId]?.color?.toColor() ?: MaterialTheme.colorScheme.outline, 10)
                         Spacer(Modifier.width(8.dp))
                         Text(ex?.name ?: "Exercise", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (type == ExerciseType.WEIGHT_REPS) {
+                        if (weighted) {
                             Text("Volume ${Fmt.volume(list.sumOf { it.volume }, unit)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else if (type != ExerciseType.TIME) {
+                            Text("${list.sumOf { it.reps }} reps", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    if (type == ExerciseType.WEIGHT_REPS) {
+                    if (weighted) {
                         val best = list.maxBy { settings.formula.estimate(it.weight, it.reps) }
                         Text(
                             "Best set ${Fmt.set(best, type)} · e1RM ${Fmt.weight(Math.round(settings.formula.estimate(best.weight, best.reps) * 10) / 10.0, unit)}",
@@ -401,7 +404,7 @@ fun SessionEditScreen(nav: NavController, sessionId: Long) {
     val container = LocalContainer.current
     val settings = LocalSettings.current
     val data = rememberData()
-    val scope = rememberCoroutineScope()
+    val scope = rememberUiScope()
     val session = data?.sessions?.firstOrNull { it.id == sessionId }
     var loaded by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
