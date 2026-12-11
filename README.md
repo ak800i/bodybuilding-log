@@ -9,6 +9,15 @@ statistics and analytics on top. No ads, no account, everything stays on the pho
 (Android 8.0+). Open the downloaded file on your phone and allow installing from
 that source. New releases install over old ones and keep your data.
 
+<p>
+  <img src="docs/screenshots/home.png" width="200" alt="Home">
+  <img src="docs/screenshots/workout.png" width="200" alt="Logging a set">
+  <img src="docs/screenshots/stats.png" width="200" alt="Statistics">
+  <img src="docs/screenshots/stats-charts.png" width="200" alt="Statistics charts">
+  <img src="docs/screenshots/exercise-progress.png" width="200" alt="Exercise progress">
+  <img src="docs/screenshots/dark.png" width="200" alt="Dark theme">
+</p>
+
 ## Moving over from Bodybuilding Workout Log
 
 1. In the original app, tap **Export** on its home screen. Then pick one of these and choose a folder, for example Downloads:

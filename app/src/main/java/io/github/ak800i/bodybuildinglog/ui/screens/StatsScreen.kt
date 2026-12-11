@@ -107,9 +107,11 @@ fun StatsScreen(nav: NavController) {
             val now = System.currentTimeMillis()
             val from = period.from(now)
             val effectiveFrom = from ?: a.sessionsIn().firstOrNull()?.startTime
+            val firstWorkout = a.sessionsIn().firstOrNull()?.startTime
+            // Only compare when the history covers the whole previous period; a partial one gives misleading percentages.
             val previous = period.days?.let { d ->
                 val start = LocalDate.now().minusDays(2 * d - 1).atStartOfDay(zone).toInstant().toEpochMilli()
-                a.overview(start, from, from!!)
+                if (firstWorkout != null && firstWorkout <= start) a.overview(start, from, from!!) else null
             }
             val monthly = period == Period.Y1 || period == Period.ALL
             val periods = if (effectiveFrom == null) emptyList() else if (monthly) a.monthly(effectiveFrom, now) else a.weekly(effectiveFrom, now)
