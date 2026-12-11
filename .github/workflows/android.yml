@@ -16,6 +16,9 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -61,3 +64,79 @@ jobs:
             /tmp/export/sdk.tgz
           compression-level: 0
           retention-days: 1
+
+  ui-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    if: ${{ !inputs.export_cache }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build app and test APKs
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+      - name: Instrumented tests and screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb shell svc power stayon true
+            adb shell input keyevent 82
+            adb shell settings put global sysui_demo_allowed 1
+            adb shell am broadcast -a com.android.systemui.demo -e command enter
+            adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+            adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
+            adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+            adb shell rm -rf /data/local/tmp/screenshots
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace || touch /tmp/tests-failed
+            mkdir -p /tmp/ui && adb pull /data/local/tmp/screenshots /tmp/ui/ || true
+            adb logcat -d > /tmp/ui/logcat.txt || true
+            test ! -f /tmp/tests-failed
+      - name: Upload screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-results
+          path: |
+            /tmp/ui
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results
+          retention-days: 14
+
+  release:
+    needs: [build, ui-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build signed release APK
+        run: ./gradlew :app:assembleRelease -PappVersionCode=${{ github.run_number }} -PappVersionName=$VERSION --stacktrace
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "BodybuildingLog-$VERSION.apk"
+          gh release create "v$VERSION" "BodybuildingLog-$VERSION.apk" --target "$GITHUB_SHA" --title "Bodybuilding Log $VERSION" --notes-file .github/release-notes.md --latest

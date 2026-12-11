@@ -1,0 +1,15 @@
+**Bodybuilding Log**: a workout log compatible with *Bodybuilding Workout Log* (`zev.bodybuilding_log`), with in-depth statistics.
+
+### Install
+1. Download `BodybuildingLog-*.apk` below on your phone.
+2. Open it and allow "Install unknown apps" for your browser or file manager when Android asks.
+
+Updates install over the previous version and keep your data. Every release is signed with the same key.
+
+### Bring your data from Bodybuilding Workout Log
+In the original app, export or back up your data. You get either the `bbworkoutlog.db` backup or the `bodybuilding_log.csv` export. Copy the file to the phone, then open **Import / Export → Import file** in this app. You'll see a preview before anything is written, and you can merge it with existing data or replace it.
+
+### Highlights
+- Log workouts the same way as before: routines, supersets, rest timer with notification, history, records, measurements.
+- Statistics: training volume and frequency trends, a consistency heatmap and streaks, and muscle-group balance. Also day-of-week and time-of-day habits, PR timelines, rep maxes and estimated 1RM charts.
+- CSV export compatible with the original app, plus full JSON backups.
