@@ -330,7 +330,7 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
         val n = sessionSets.size
         ConfirmDialog(
             "Finish workout?",
-            if (n == 0) "No sets were logged, so this workout will be discarded." else "$n sets in ${setCounts.size} exercises will be saved.",
+            if (n == 0) "No sets were logged, so this workout will be discarded." else "${Fmt.count(n, "set")} in ${Fmt.count(setCounts.size, "exercise")} will be saved.",
             "Finish", onConfirm = ::finish, onDismiss = { confirmFinish = false },
         )
     }

@@ -164,7 +164,7 @@ fun SummaryContent(s: SessionSummary, data: DataBundle, unit: WeightUnit) {
         { m -> StatTile("Training time", Fmt.duration(s.durationSeconds), m, sub = Fmt.clock(s.durationSeconds)) },
         { m -> StatTile("Weight moved", Fmt.volume(s.volume, unit), m) },
         { m -> StatTile("Weight / minute", Fmt.weight(Math.round(s.volumePerMinute * 10) / 10.0, unit), m) },
-        { m -> StatTile("Sets · reps", "${s.sets} · ${s.reps}", m, sub = "${s.exercises} exercises") },
+        { m -> StatTile("Sets · reps", "${s.sets} · ${s.reps}", m, sub = Fmt.count(s.exercises, "exercise")) },
     ))
     val all = s.records.filter { it.scope == RecordScope.ALL_TIME }
     val year = s.records.filter { it.scope == RecordScope.PAST_YEAR }

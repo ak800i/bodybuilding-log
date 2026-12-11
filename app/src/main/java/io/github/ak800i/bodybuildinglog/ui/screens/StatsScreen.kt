@@ -164,7 +164,7 @@ fun StatsScreen(nav: NavController) {
                     BarChart(
                         s.weekdays.map { (d, c) -> Bar(d.getDisplayName(TextStyle.SHORT, Locale.US).take(2), c.toDouble(), d.getDisplayName(TextStyle.FULL, Locale.US)) },
                         height = 140.dp, yFormat = { Fmt.int(it.toLong()) },
-                        selectedText = { "${it.detail}: ${it.value.toInt()} workouts" },
+                        selectedText = { "${it.detail}: ${Fmt.count(it.value.toInt(), "workout")}" },
                     )
                     Spacer(Modifier.height(12.dp))
                     Text("Time of day", style = MaterialTheme.typography.labelLarge)
@@ -172,13 +172,13 @@ fun StatsScreen(nav: NavController) {
                     BarChart(
                         s.hours.map { (h, c) -> Bar(if (h % 6 == 0) "%02d".format(h) else "", c.toDouble(), "%02d:00–%02d:59".format(h, h)) },
                         height = 120.dp, color = MaterialTheme.colorScheme.tertiary, yFormat = { Fmt.int(it.toLong()) },
-                        selectedText = { "${it.detail}: ${it.value.toInt()} workouts" },
+                        selectedText = { "${it.detail}: ${Fmt.count(it.value.toInt(), "workout")}" },
                     )
                 }
             }
             if (s.top.isNotEmpty()) item {
                 SectionCard(Modifier.padding(horizontal = 16.dp), title = "Most trained exercises") {
-                    HBars(s.top.map { Triple(it.exercise.name, it.sessions.toDouble(), "${it.sessions}× · ${it.sets} sets") })
+                    HBars(s.top.map { Triple(it.exercise.name, it.sessions.toDouble(), "${it.sessions}× · ${Fmt.count(it.sets, "set")}") })
                 }
             }
             if (s.sessions.size >= 2) item { SessionTrendsCard(s.sessions, unit, Modifier.padding(horizontal = 16.dp)) }
@@ -297,7 +297,7 @@ private fun BodyPartCard(shares: List<BodyPartShare>, unit: WeightUnit, modifier
         val slices = sorted.mapIndexed { i, b ->
             val c = b.bodyPart.color.toColor().takeIf { b.bodyPart.color != 0L } ?: ChartPalette[i % ChartPalette.size]
             Slice(b.bodyPart.name, if (metric == ShareMetric.SETS) b.sets.toDouble() else b.volume, c,
-                if (metric == ShareMetric.SETS) "${b.sets} sets" else Fmt.volume(b.volume, unit))
+                if (metric == ShareMetric.SETS) Fmt.count(b.sets, "set") else Fmt.volume(b.volume, unit))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Donut(

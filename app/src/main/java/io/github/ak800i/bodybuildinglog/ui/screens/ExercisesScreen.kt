@@ -258,7 +258,7 @@ private fun BodyPartsDialog(data: DataBundle, onDismiss: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(bp.name, style = MaterialTheme.typography.bodyLarge)
-                            Text("${counts[bp.id] ?: 0} exercises", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Fmt.count(counts[bp.id] ?: 0, "exercise"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (!isProtected(bp)) IconButton(onClick = { deleting = bp }) { Icon(Icons.Filled.Delete, "Delete ${bp.name}") }
                     }
@@ -274,7 +274,7 @@ private fun BodyPartsDialog(data: DataBundle, onDismiss: () -> Unit) {
     }
     deleting?.let { bp ->
         ConfirmDialog(
-            "Delete \"${bp.name}\"?", "Its ${counts[bp.id] ?: 0} exercises will be moved to \"Other\". No workout data is lost.", "Delete",
+            "Delete \"${bp.name}\"?", "Its ${Fmt.count(counts[bp.id] ?: 0, "exercise")} will be moved to \"Other\". No workout data is lost.", "Delete",
             onConfirm = { container.scope.launch { container.repo.deleteBodyPart(bp.id) } }, onDismiss = { deleting = null }, destructive = true,
         )
     }

@@ -203,7 +203,7 @@ fun OverviewSheet(
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Workout overview", style = MaterialTheme.typography.titleLarge)
-                    Text("${items.size} exercises · ${setCounts.values.sum()} sets", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${Fmt.count(items.size, "exercise")} · ${Fmt.count(setCounts.values.sum(), "set")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { selecting = !selecting; selected.clear() }) { Text(if (selecting) "Done" else "Supersets") }
             }

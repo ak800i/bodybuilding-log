@@ -244,7 +244,7 @@ private fun ActiveWorkoutCard(title: String, start: Long, sets: Int, onContinue:
             Text("Workout in progress", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Text(
-                "Started ${Fmt.time(start)} · ${Fmt.clock((now - start) / 1000)} · $sets sets",
+                "Started ${Fmt.time(start)} · ${Fmt.clock((now - start) / 1000)} · ${Fmt.count(sets, "set")}",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
             )
             Spacer(Modifier.height(16.dp))

@@ -22,6 +22,9 @@ object Fmt {
     private val int = DecimalFormat("#,##0", symbols)
     val zone: ZoneId get() = ZoneId.systemDefault()
 
+    /** "1 set", "3 sets". */
+    fun count(n: Int, word: String, plural: String = word + "s"): String = "${int.format(n)} ${if (n == 1) word else plural}"
+
     private val dateLong = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.US)
     private val dateMed = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
     private val dateShort = DateTimeFormatter.ofPattern("d MMM", Locale.US)

@@ -191,7 +191,7 @@ private fun SessionCard(row: SessionRow, unit: WeightUnit, onClick: () -> Unit) 
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${Fmt.time(s.startTime)} · ${Fmt.duration(s.durationSeconds)} · ${row.sets} sets · ${Fmt.volume(row.volume, unit)}",
+                    "${Fmt.time(s.startTime)} · ${Fmt.duration(s.durationSeconds)} · ${Fmt.count(row.sets, "set")} · ${Fmt.volume(row.volume, unit)}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
@@ -332,7 +332,7 @@ fun SessionDetailScreen(nav: NavController, sessionId: Long) {
                     { m -> StatTile("Training time", Fmt.duration(session.durationSeconds), m, sub = Fmt.clock(session.durationSeconds)) },
                     { m -> StatTile("Weight moved", Fmt.volume(volume, unit), m) },
                     { m -> StatTile("Weight / minute", if (session.durationSeconds > 0) Fmt.weight(Math.round(volume / (session.durationSeconds / 60.0) * 10) / 10.0, unit) else "—", m) },
-                    { m -> StatTile("Sets · reps", "${sets.size} · ${sets.sumOf { it.reps }}", m, sub = "${grouped.size} exercises") },
+                    { m -> StatTile("Sets · reps", "${sets.size} · ${sets.sumOf { it.reps }}", m, sub = Fmt.count(grouped.size, "exercise")) },
                 ))
             }
             if (session.notes.isNotBlank()) item { SectionCard(title = "Notes") { Text(session.notes) } }
@@ -366,7 +366,7 @@ fun SessionDetailScreen(nav: NavController, sessionId: Long) {
                         if (weighted) {
                             Text("Volume ${Fmt.volume(list.sumOf { it.volume }, unit)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else if (type != ExerciseType.TIME) {
-                            Text("${list.sumOf { it.reps }} reps", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Fmt.count(list.sumOf { it.reps }, "rep"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (weighted) {

@@ -257,7 +257,7 @@ private fun ChartsTab(exercise: Exercise, an: ExerciseAnalysis, unit: WeightUnit
                     { m -> StatTile("Best ${metric.label.replaceFirstChar { it.lowercase() }}", metric.format(best, unit), m, icon = Icons.Filled.EmojiEvents) },
                     { m -> StatTile("Latest", metric.format(last, unit), m, sub = Fmt.dateMed(stats.last().timestamp)) },
                     { m -> StatTile("Change", (if (change >= 0) "+" else "−") + Fmt.one(kotlin.math.abs(change)) + "%", m, sub = "since ${Fmt.dateMed(stats.first().timestamp)}") },
-                    { m -> StatTile("Sessions", "${stats.size}", m, sub = "${stats.sumOf { it.sets }} sets") },
+                    { m -> StatTile("Sessions", "${stats.size}", m, sub = Fmt.count(stats.sumOf { it.sets }, "set")) },
                     { m -> StatTile("Total volume", Fmt.volume(stats.sumOf { it.volume }, unit), m) },
                     { m ->
                         val rests = stats.filter { it.avgRestSeconds > 0 }
