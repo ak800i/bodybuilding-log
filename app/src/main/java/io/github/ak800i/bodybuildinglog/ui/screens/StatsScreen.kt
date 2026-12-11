@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import io.github.ak800i.bblog.core.analytics.Analytics
 import io.github.ak800i.bblog.core.analytics.BodyPartShare
 import io.github.ak800i.bblog.core.analytics.ExerciseBest
 import io.github.ak800i.bblog.core.analytics.ExerciseUsage
@@ -63,6 +62,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.EmptyState
 import io.github.ak800i.bodybuildinglog.ui.components.HBars
 import io.github.ak800i.bodybuildinglog.ui.components.Heatmap
 import io.github.ak800i.bodybuildinglog.ui.components.LineChart
+import io.github.ak800i.bodybuildinglog.ui.components.InfoNote
 import io.github.ak800i.bodybuildinglog.ui.components.LoadingBox
 import io.github.ak800i.bodybuildinglog.ui.components.SectionCard
 import io.github.ak800i.bodybuildinglog.ui.components.Slice
@@ -108,9 +108,9 @@ fun StatsScreen(nav: NavController) {
             LoadingBox(Modifier.padding(padding))
             return@Scaffold
         }
-        val stats by rememberComputed(data, period, settings.formula, settings.excludeWarmups) {
+        val stats by rememberComputed(data, period, settings.formula, settings.excludeWarmups, settings.longWorkoutMinutes) {
             val zone = ZoneId.systemDefault()
-            val a = Analytics(data, zone, settings.formula, settings.excludeWarmups)
+            val a = settings.analytics(data, zone)
             val now = System.currentTimeMillis()
             val from = period.from(now)
             val effectiveFrom = from ?: a.sessionsIn().firstOrNull()?.startTime
@@ -303,6 +303,10 @@ private fun OverviewTiles(o: Overview, prev: Overview?, unit: WeightUnit, modifi
             { m -> StatTile("Sets · Reps", "${Fmt.int(o.totalSets)} · ${Fmt.compact(o.totalReps.toDouble())}", m, sub = change(o.totalSets.toDouble(), prev?.totalSets?.toDouble())) },
             { m -> StatTile("Avg rest", if (o.avgRestSeconds > 0) Fmt.rest(o.avgRestSeconds) else "—", m, sub = if (o.avgVolumePerMinute > 0) "${Fmt.compact(o.avgVolumePerMinute)} ${unit.label}/min" else null, icon = Icons.Filled.Timer) },
         ))
+        if (o.ignoredDurations > 0) {
+            Spacer(Modifier.height(10.dp))
+            InfoNote("Training time leaves out ${Fmt.count(o.ignoredDurations, "workout")} longer than ${Fmt.hours(LocalSettings.current.longWorkoutMinutes)} (change in Settings)")
+        }
     }
 }
 

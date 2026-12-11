@@ -68,6 +68,17 @@ object Fmt {
     }
 
     /** 3725 → "1h 02m", 125 → "2m". */
+    /** A whole-minute length such as a cutoff: "5h", "4h 30m", "45m". */
+    fun hours(minutes: Int): String {
+        val h = minutes / 60
+        val m = minutes % 60
+        return when {
+            h == 0 -> "${m}m"
+            m == 0 -> "${h}h"
+            else -> "${h}h ${m}m"
+        }
+    }
+
     fun duration(seconds: Long): String {
         val h = seconds / 3600
         val m = (seconds % 3600) / 60

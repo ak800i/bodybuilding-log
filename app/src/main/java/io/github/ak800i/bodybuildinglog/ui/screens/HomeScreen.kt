@@ -53,7 +53,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import io.github.ak800i.bblog.core.analytics.Analytics
 import io.github.ak800i.bblog.core.training.TrainingLogic
 import io.github.ak800i.bodybuildinglog.ui.Fmt
 import io.github.ak800i.bodybuildinglog.ui.LocalSettings
@@ -91,9 +90,9 @@ fun HomeScreen(nav: NavController) {
             LoadingBox(Modifier.padding(padding))
             return@Scaffold
         }
-        val week by rememberComputed(data, settings.formula, settings.excludeWarmups) {
+        val week by rememberComputed(data, settings.formula, settings.excludeWarmups, settings.longWorkoutMinutes) {
             val zone = ZoneId.systemDefault()
-            val a = Analytics(data, zone, settings.formula, settings.excludeWarmups)
+            val a = settings.analytics(data, zone)
             val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             val from = monday.atStartOfDay(zone).toInstant().toEpochMilli()
             val lastFrom = monday.minusWeeks(1).atStartOfDay(zone).toInstant().toEpochMilli()

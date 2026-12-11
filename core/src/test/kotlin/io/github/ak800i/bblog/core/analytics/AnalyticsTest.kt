@@ -239,6 +239,47 @@ class AnalyticsTest {
     }
 
     @Test
+    fun durationsOverCutoffAreLeftOutOfDurationStats() {
+        h.session(mon, 60, 7, "Push", t(1, 100.0, 5))
+        val forgotten = h.session(mon.plusDays(2), 11 * 60, 7, "Push", t(1, 100.0, 5))
+        h.session(mon.plusDays(4), 5 * 60, 7, "Push", t(1, 100.0, 5))
+        val b = h.build()
+        val a = Analytics(b, h.zone, OneRmFormula.OCONNER, maxDurationSeconds = 5 * 3600L)
+
+        val o = a.overview(now = h.millis(mon.plusDays(5)))
+        assertEquals(3, o.workouts)
+        assertEquals(360 * 60L, o.totalDurationSeconds)
+        assertEquals(180 * 60L, o.avgDurationSeconds)
+        assertEquals(1, o.ignoredDurations)
+        assertEquals(1000.0 / 360.0, o.avgVolumePerMinute, 1e-9)
+        assertEquals(360 * 60L, a.weekly(null, null).sumOf { it.durationSeconds })
+
+        val r = a.routineStats(7)!!
+        assertEquals(3, r.workouts)
+        assertEquals(1, r.ignoredDurations)
+        assertEquals(2, r.duration!!.count)
+        assertEquals(5 * 3600L, r.duration!!.maxSeconds)
+        val p = r.sessions.first { it.sessionId == forgotten }
+        assertEquals(0L, p.durationSeconds)
+        assertEquals(11 * 3600L, p.ignoredDurationSeconds)
+        assertEquals(0.0, p.volumePerMinute, 1e-9)
+        assertEquals(0L, a.sessionSeries().first { it.sessionId == forgotten }.durationSeconds)
+
+        val uncapped = analytics(b)
+        assertEquals(0, uncapped.overview().ignoredDurations)
+        assertEquals(11 * 3600L, uncapped.routineStats(7)!!.duration!!.maxSeconds)
+    }
+
+    @Test
+    fun routineWithOnlyOverlongWorkoutsHasNoDurationStats() {
+        h.session(mon, 10 * 60, 7, "Push", t(1, 100.0, 5))
+        val r = Analytics(h.build(), h.zone, OneRmFormula.OCONNER, maxDurationSeconds = 5 * 3600L).routineStats(7)!!
+        assertEquals(1, r.workouts)
+        assertNull(r.duration)
+        assertEquals(1, r.ignoredDurations)
+    }
+
+    @Test
     fun lastTrainedByBodyPart() {
         h.session(mon, 60, null, "A", t(1, 100.0, 5), t(2, 100.0, 5))
         h.session(mon.plusDays(3), 60, null, "B", t(1, 100.0, 5))

@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -54,6 +55,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.AppTopBar
 import io.github.ak800i.bodybuildinglog.ui.components.ChartPoint
 import io.github.ak800i.bodybuildinglog.ui.components.ColorDot
 import io.github.ak800i.bodybuildinglog.ui.components.EmptyState
+import io.github.ak800i.bodybuildinglog.ui.components.InfoNote
 import io.github.ak800i.bodybuildinglog.ui.components.LineChart
 import io.github.ak800i.bodybuildinglog.ui.components.LoadingBox
 import io.github.ak800i.bodybuildinglog.ui.components.RangeBar
@@ -62,7 +64,6 @@ import io.github.ak800i.bodybuildinglog.ui.components.StatTile
 import io.github.ak800i.bodybuildinglog.ui.components.TileGrid
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -126,8 +127,8 @@ fun RoutineStatsScreen(nav: NavController, routineId: Long) {
             LoadingBox(Modifier.padding(padding))
             return@Scaffold
         }
-        val computed by rememberComputed(data, routineId, settings.formula, settings.excludeWarmups) {
-            routineInsights(data, Analytics(data, ZoneId.systemDefault(), settings.formula, settings.excludeWarmups), routineId)
+        val computed by rememberComputed(data, routineId, settings.formula, settings.excludeWarmups, settings.longWorkoutMinutes) {
+            routineInsights(data, settings.analytics(data), routineId)
         }
         val ins = computed ?: run { LoadingBox(Modifier.padding(padding)); return@Scaffold }
         val st = ins.stats
@@ -161,9 +162,14 @@ fun RoutineStatsScreen(nav: NavController, routineId: Long) {
 @Composable
 private fun DurationCard(st: RoutineStats, nav: NavController, modifier: Modifier) {
     val d = st.duration
+    val cutoff = LocalSettings.current.longWorkoutMinutes
     SectionCard(modifier, title = "Duration", subtitle = d?.let { "From ${Fmt.count(it.count, "timed workout")}" }) {
         if (d == null) {
-            Text("No workout durations recorded for this routine yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (st.ignoredDurations > 0) "Every recorded duration is over ${Fmt.hours(cutoff)}, so none are used. You can change the limit in Settings."
+                else "No workout durations recorded for this routine yet.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             return@SectionCard
         }
         Row(verticalAlignment = Alignment.Bottom) {
@@ -203,6 +209,10 @@ private fun DurationCard(st: RoutineStats, nav: NavController, modifier: Modifie
                 },
             ),
         )
+        if (st.ignoredDurations > 0) {
+            Spacer(Modifier.height(12.dp))
+            InfoNote("${Fmt.count(st.ignoredDurations, "workout")} longer than ${Fmt.hours(cutoff)} left out (probably not finished in time)")
+        }
         val timed = st.sessions.filter { it.durationSeconds > 0 }
         if (timed.size >= 2) {
             Spacer(Modifier.height(12.dp))
@@ -241,8 +251,18 @@ private fun LastTimeCard(st: RoutineStats, unit: WeightUnit, nav: NavController,
             listOf(
                 { tm ->
                     StatTile(
-                        "Duration", if (last.durationSeconds > 0) Fmt.duration(last.durationSeconds) else "–", tm,
-                        sub = if (last.durationSeconds > 0 && d != null && d.count > 1) vsAverage(last.durationSeconds - d.avgSeconds) else null,
+                        "Duration",
+                        when {
+                            last.durationSeconds > 0 -> Fmt.duration(last.durationSeconds)
+                            last.ignoredDurationSeconds > 0 -> Fmt.duration(last.ignoredDurationSeconds)
+                            else -> "–"
+                        },
+                        tm,
+                        sub = when {
+                            last.ignoredDurationSeconds > 0 -> "too long, ignored"
+                            last.durationSeconds > 0 && d != null && d.count > 1 -> vsAverage(last.durationSeconds - d.avgSeconds)
+                            else -> null
+                        },
                     )
                 },
                 { tm ->
@@ -393,7 +413,15 @@ private fun RecentCard(st: RoutineStats, unit: WeightUnit, nav: NavController, m
                     Text("${Fmt.volume(p.volume, unit)} · ${Fmt.count(p.sets, "set")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(if (p.durationSeconds > 0) Fmt.duration(p.durationSeconds) else "–", style = MaterialTheme.typography.titleSmall)
+                    if (p.ignoredDurationSeconds > 0) {
+                        Text(
+                            Fmt.duration(p.ignoredDurationSeconds), style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.outline, textDecoration = TextDecoration.LineThrough,
+                        )
+                        Text("ignored", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    } else {
+                        Text(if (p.durationSeconds > 0) Fmt.duration(p.durationSeconds) else "–", style = MaterialTheme.typography.titleSmall)
+                    }
                     if (avg != null && p.durationSeconds > 0 && (st.duration?.count ?: 0) > 1) {
                         val diff = p.durationSeconds - avg
                         if (abs(diff) >= 60) {

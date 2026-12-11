@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import io.github.ak800i.bblog.core.analytics.Analytics
 import io.github.ak800i.bblog.core.analytics.ExerciseSessionStat
 import io.github.ak800i.bblog.core.analytics.PrEvent
 import io.github.ak800i.bblog.core.analytics.RepMax
@@ -83,8 +82,8 @@ fun ProgressListScreen(nav: NavController) {
             LoadingBox(Modifier.padding(padding))
             return@Scaffold
         }
-        val rows by rememberComputed(data, settings.formula, settings.excludeWarmups, settings.weightUnit) {
-            val a = Analytics(data, java.time.ZoneId.systemDefault(), settings.formula, settings.excludeWarmups)
+        val rows by rememberComputed(data, settings.formula, settings.excludeWarmups, settings.longWorkoutMinutes, settings.weightUnit) {
+            val a = settings.analytics(data)
             val bodyParts = data.bodyParts.associateBy { it.id }
             a.topExercises(limit = Int.MAX_VALUE).map { u ->
                 val stats = a.exerciseSessions(u.exercise.id)
@@ -199,8 +198,8 @@ fun ExerciseProgressScreen(nav: NavController, exerciseId: Long) {
             LoadingBox(Modifier.padding(padding))
             return@Scaffold
         }
-        val analysis by rememberComputed(data, exerciseId, settings.formula, settings.excludeWarmups) {
-            val a = Analytics(data, java.time.ZoneId.systemDefault(), settings.formula, settings.excludeWarmups)
+        val analysis by rememberComputed(data, exerciseId, settings.formula, settings.excludeWarmups, settings.longWorkoutMinutes) {
+            val a = settings.analytics(data)
             ExerciseAnalysis(a.exerciseSessions(exerciseId), a.repMaxes(exerciseId), a.oneRmPrTimeline(exerciseId))
         }
         val an = analysis ?: run { LoadingBox(Modifier.padding(padding)); return@Scaffold }

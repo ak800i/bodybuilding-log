@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import io.github.ak800i.bblog.core.analytics.Analytics
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.training.TrainingLogic
 import io.github.ak800i.bodybuildinglog.ui.Fmt
@@ -58,7 +57,6 @@ import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * Returns a function that starts a workout from a routine (null = empty workout) and opens it in place of the
@@ -118,8 +116,8 @@ fun StartWorkoutScreen(nav: NavController) {
     val data = rememberData()
     val scope = rememberUiScope()
     val start = rememberWorkoutStarter(nav, data)
-    val routineStats by rememberComputed(data, settings.excludeWarmups) {
-        data?.let { Analytics(it, ZoneId.systemDefault(), settings.formula, settings.excludeWarmups).allRoutineStats().associateBy { r -> r.routineId } }
+    val routineStats by rememberComputed(data, settings.excludeWarmups, settings.longWorkoutMinutes) {
+        data?.let { settings.analytics(it).allRoutineStats().associateBy { r -> r.routineId } }
     }
 
     Scaffold(

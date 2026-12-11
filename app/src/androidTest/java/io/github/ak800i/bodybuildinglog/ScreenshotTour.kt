@@ -15,10 +15,12 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
@@ -294,6 +296,53 @@ class ScreenshotTour {
         click("Start workout")
         waitText("usually", substring = true)
         shot("workout-usually")
+    }
+
+    @Test
+    fun h_longWorkouts() {
+        TestData.loadFixture(app, ::quietSettings)
+        start("h")
+        // One Push Day in the fixture ran ~11h; the default 5h cutoff leaves its duration out.
+        waitText("Start workout")
+        tab("Stats")
+        waitText("longer than 5h", substring = true)
+        shot("stats-ignored")
+
+        tab("Home")
+        clickDesc("Settings")
+        click("Ignore long workouts")
+        waitText("Custom…")
+        shot("settings-cutoff")
+        click("Over 12h")
+        waitText("Over 12h")
+        back()
+        tab("Stats")
+        waitText("Training time")
+        compose.waitUntil(10_000) { !exists("longer than", true) }
+        runBlocking { app.container.settings.update { it.copy(longWorkoutMinutes = 300) } }
+
+        tab("Home")
+        click("Start workout")
+        clickDesc("Routine stats")
+        waitText("longer than 5h left out", substring = true)
+        shot("routine-stats-ignored")
+        scrollToKey("recent")
+        waitText("ignored")
+        shot("routine-stats-recent-ignored")
+        click("ignored")
+        waitText("Forgot to finish", substring = true)
+        shot("session-overlong")
+
+        click("Fix")
+        waitText("Duration (minutes)")
+        compose.onNodeWithText("Duration (minutes)").performTextReplacement("62")
+        clickDesc("Save")
+        waitText("1h 02m", substring = true)
+        compose.waitUntil(10_000) { !exists("Forgot to finish", true) }
+        shot("session-fixed")
+        back()
+        waitText("on average")
+        compose.waitUntil(10_000) { !exists("left out", true) }
     }
 
     // ------------------------------------------------------------------ helpers

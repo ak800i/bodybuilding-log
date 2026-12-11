@@ -11,9 +11,12 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.ak800i.bblog.core.OneRmFormula
+import io.github.ak800i.bblog.core.analytics.Analytics
+import io.github.ak800i.bblog.core.model.DataBundle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.ZoneId
 
 enum class WeightUnit(val label: String) { KG("kg"), LB("lb") }
 enum class LengthUnit(val label: String) { CM("cm"), IN("in") }
@@ -26,6 +29,8 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     val formula: OneRmFormula = OneRmFormula.OCONNER,
     val excludeWarmups: Boolean = false,
+    /** Workouts recorded as longer than this (e.g. never finished) are left out of duration stats; 0 = never. */
+    val longWorkoutMinutes: Int = 300,
     val lastWorkoutsCount: Int = 3,
     /** Short, Medium, Long, Short 2, Medium 2, Long 2 (original app's six presets). */
     val restPresets: List<Int> = DEFAULT_PRESETS,
@@ -43,10 +48,18 @@ data class AppSettings(
     val seeded: Boolean = false,
     val activeExerciseId: Long = 0,
 ) {
+    val durationCutoffSeconds: Long? get() = longWorkoutMinutes.takeIf { it > 0 }?.let { it * 60L }
+
+    fun isOverlong(durationSeconds: Long): Boolean = durationCutoffSeconds?.let { durationSeconds > it } ?: false
+
+    fun analytics(data: DataBundle, zone: ZoneId = ZoneId.systemDefault()) =
+        Analytics(data, zone, formula, excludeWarmups, durationCutoffSeconds)
+
     companion object {
         val DEFAULT_PRESETS = listOf(60, 120, 180, 30, 90, 150)
         val PRESET_NAMES = listOf("Short", "Medium", "Long", "Short 2", "Medium 2", "Long 2")
         val LAST_WORKOUT_CHOICES = listOf(0, 1, 2, 3, 4, 5, 7)
+        val LONG_WORKOUT_CHOICES = listOf(120, 180, 240, 300, 360, 480, 720, 0)
     }
 }
 
@@ -60,6 +73,7 @@ class SettingsStore(private val context: Context) {
         val dynamicColor = booleanPreferencesKey("dynamic_color")
         val formula = stringPreferencesKey("formula")
         val excludeWarmups = booleanPreferencesKey("exclude_warmups")
+        val longWorkout = intPreferencesKey("long_workout_minutes")
         val lastWorkouts = intPreferencesKey("last_workouts")
         val restPresets = stringPreferencesKey("rest_presets")
         val customRest = intPreferencesKey("custom_rest")
@@ -88,6 +102,7 @@ class SettingsStore(private val context: Context) {
             dynamicColor = p[K.dynamicColor] ?: d.dynamicColor,
             formula = p[K.formula]?.let { runCatching { OneRmFormula.valueOf(it) }.getOrNull() } ?: d.formula,
             excludeWarmups = p[K.excludeWarmups] ?: d.excludeWarmups,
+            longWorkoutMinutes = p[K.longWorkout] ?: d.longWorkoutMinutes,
             lastWorkoutsCount = p[K.lastWorkouts] ?: d.lastWorkoutsCount,
             restPresets = p[K.restPresets]?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 6 } ?: d.restPresets,
             customRest = p[K.customRest] ?: d.customRest,
@@ -117,6 +132,7 @@ class SettingsStore(private val context: Context) {
             p[K.dynamicColor] = s.dynamicColor
             p[K.formula] = s.formula.name
             p[K.excludeWarmups] = s.excludeWarmups
+            p[K.longWorkout] = s.longWorkoutMinutes
             p[K.lastWorkouts] = s.lastWorkoutsCount
             p[K.restPresets] = s.restPresets.joinToString(",")
             p[K.customRest] = s.customRest

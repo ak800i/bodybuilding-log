@@ -192,9 +192,9 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
                 title = {
                     Column {
                         Text(session.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val usual = remember(data.sessions, session.routineId) {
+                        val usual = remember(data.sessions, session.routineId, settings.longWorkoutMinutes) {
                             session.routineId?.let { rid ->
-                                data.sessions.filter { it.finished && it.routineId == rid && it.durationSeconds > 0 }
+                                data.sessions.filter { it.finished && it.routineId == rid && it.durationSeconds > 0 && !settings.isOverlong(it.durationSeconds) }
                                     .takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.durationSeconds } / l.size }
                             }
                         }

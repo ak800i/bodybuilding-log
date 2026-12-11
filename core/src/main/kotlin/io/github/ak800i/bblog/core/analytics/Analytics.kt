@@ -12,12 +12,15 @@ import java.time.temporal.TemporalAdjusters
 /**
  * Statistics over the whole training history. All period bounds are epoch millis: `from` inclusive, `to` exclusive.
  * When [excludeWarmups] is on, sets without a difficulty are ignored (the original app's "warmup sets" setting).
+ * Workouts recorded as longer than [maxDurationSeconds] (usually ones that were left running by mistake) still count
+ * as workouts, but their duration is treated as unknown in every duration figure. Null means no cutoff.
  */
 class Analytics(
     data: DataBundle,
     private val zone: ZoneId,
     private val formula: OneRmFormula,
     private val excludeWarmups: Boolean = false,
+    private val maxDurationSeconds: Long? = null,
 ) {
     private val exercises = data.exercises.associateBy { it.id }
     private val bodyParts = data.bodyParts.associateBy { it.id }
@@ -29,6 +32,11 @@ class Analytics(
         .mapValues { (_, v) -> v.sortedWith(compareBy({ it.timestamp }, { it.id })) }
 
     fun oneRm(set: LoggedSet): Double = formula.estimate(set.weight, set.reps)
+
+    private fun isOverlong(s: Session) = maxDurationSeconds != null && s.durationSeconds > maxDurationSeconds
+
+    /** The duration used in statistics: 0 (unknown) when it is over the cutoff. */
+    private fun duration(s: Session): Long = if (isOverlong(s)) 0 else s.durationSeconds
 
     private fun date(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
     private fun weekStart(d: LocalDate) = d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -42,8 +50,8 @@ class Analytics(
         val list = sessionsIn(from, to)
         val sets = setsOf(list)
         val volume = sets.sumOf { it.volume }
-        val timed = list.filter { it.durationSeconds > 0 }
-        val totalDuration = timed.sumOf { it.durationSeconds }
+        val timed = list.filter { duration(it) > 0 }
+        val totalDuration = timed.sumOf { duration(it) }
         val rests = sets.filter { it.restSeconds > 0 }
         val weeksSpan = if (list.isEmpty()) 0L else {
             val start = weekStart(date(from ?: list.first().startTime))
@@ -66,6 +74,7 @@ class Analytics(
             avgVolumePerMinute = if (totalDuration == 0L) 0.0 else timed.sumOf { s -> setsBySession[s.id].orEmpty().sumOf { it.volume } } / (totalDuration / 60.0),
             firstWorkout = list.firstOrNull()?.startTime,
             lastWorkout = list.lastOrNull()?.startTime,
+            ignoredDurations = list.count(::isOverlong),
         )
     }
 
@@ -106,7 +115,7 @@ class Analytics(
         while (!p.isAfter(last)) {
             val ss = grouped[p].orEmpty()
             val sets = setsOf(ss)
-            out += PeriodPoint(p, ss.size, sets.sumOf { it.volume }, sets.size, sets.sumOf { it.reps }, ss.sumOf { it.durationSeconds })
+            out += PeriodPoint(p, ss.size, sets.sumOf { it.volume }, sets.size, sets.sumOf { it.reps }, ss.sumOf { duration(it) })
             p = next(p)
         }
         return out
@@ -117,7 +126,11 @@ class Analytics(
     private fun point(s: Session): SessionPoint {
         val sets = setsBySession[s.id].orEmpty()
         val volume = sets.sumOf { it.volume }
-        return SessionPoint(s.id, s.startTime, s.durationSeconds, volume, sets.size, if (s.durationSeconds > 0) volume / (s.durationSeconds / 60.0) else 0.0)
+        val d = duration(s)
+        return SessionPoint(
+            s.id, s.startTime, d, volume, sets.size, if (d > 0) volume / (d / 60.0) else 0.0,
+            ignoredDurationSeconds = if (isOverlong(s)) s.durationSeconds else 0,
+        )
     }
 
     /** Stats of the sessions started from routine [routineId], or null when there are none in the period. */
@@ -145,6 +158,7 @@ class Analytics(
             first = points.first(),
             last = points.last(),
             sessions = points,
+            ignoredDurations = list.count(::isOverlong),
         )
     }
 

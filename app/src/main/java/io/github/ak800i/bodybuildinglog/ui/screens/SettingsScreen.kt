@@ -139,6 +139,10 @@ fun SettingsScreen(nav: NavController) {
             Group("Statistics")
             ValueRow("1RM formula", "Used for estimated one-rep max and records", settings.formula.label) { choosing = "formula" }
             SwitchRow("Exclude warm-up sets", "Ignore sets marked as warm-up in volume, records and charts", settings.excludeWarmups) { v -> update { it.copy(excludeWarmups = v) } }
+            ValueRow(
+                "Ignore long workouts", "Workouts that ran longer than this (e.g. never finished) are left out of duration stats",
+                longWorkoutLabel(settings.longWorkoutMinutes),
+            ) { choosing = "long" }
 
             Group("Appearance")
             ValueRow("Theme", null, settings.theme.label) { choosing = "theme" }
@@ -199,6 +203,13 @@ fun SettingsScreen(nav: NavController) {
     when (choosing) {
         "formula" -> ChoiceDialog("1RM formula", OneRmFormula.entries, settings.formula, { "${it.label} — 100 × 8 = ${Fmt.num(Math.round(it.estimate(100.0, 8) * 10) / 10.0)}" }, { v -> update { it.copy(formula = v) } }) { choosing = null }
         "theme" -> ChoiceDialog("Theme", ThemeMode.entries, settings.theme, { it.label }, { v -> update { it.copy(theme = v) } }) { choosing = null }
+        "long" -> ChoiceDialog(
+            "Ignore workouts longer than",
+            (AppSettings.LONG_WORKOUT_CHOICES + settings.longWorkoutMinutes).distinct().sortedBy { if (it == 0) Int.MAX_VALUE else it } + CUSTOM,
+            settings.longWorkoutMinutes,
+            { if (it == CUSTOM) "Custom…" else longWorkoutLabel(it) },
+            { v -> if (v == CUSTOM) editingNumber = "long" else update { it.copy(longWorkoutMinutes = v) } },
+        ) { choosing = null }
         "last" -> ChoiceDialog("Recent workouts on home", AppSettings.LAST_WORKOUT_CHOICES, settings.lastWorkoutsCount, { if (it == 0) "Hidden" else "$it" }, { v -> update { it.copy(lastWorkoutsCount = v) } }) { choosing = null }
     }
     editingPreset?.let { i ->
@@ -212,7 +223,20 @@ fun SettingsScreen(nav: NavController) {
             onDismiss = { editingPreset = null }, keyboardType = KeyboardType.Number,
         )
     }
-    editingNumber?.let { which ->
+    if (editingNumber == "long") {
+        TextInputDialog(
+            "Ignore workouts longer than",
+            if (settings.longWorkoutMinutes > 0) "%d:%02d".format(settings.longWorkoutMinutes / 60, settings.longWorkoutMinutes % 60) else "",
+            "Hours, e.g. 4.5 or 4:30",
+            onConfirm = { t ->
+                val minutes = parseHours(t)
+                if (minutes == null || minutes !in 30..48 * 60) scope.launch { snackbar.showSnackbar("Enter a time between 0:30 and 48:00") }
+                else update { it.copy(longWorkoutMinutes = minutes) }
+            },
+            onDismiss = { editingNumber = null }, keyboardType = KeyboardType.Text,
+        )
+    }
+    editingNumber?.takeIf { it != "long" }?.let { which ->
         TextInputDialog(
             if (which == "step") "Weight increment" else "Bar weight",
             Fmt.plain(if (which == "step") settings.weightStep else settings.barWeight), settings.weightUnit.label,
@@ -224,6 +248,20 @@ fun SettingsScreen(nav: NavController) {
             onDismiss = { editingNumber = null }, keyboardType = KeyboardType.Decimal,
         )
     }
+}
+
+private const val CUSTOM = -1
+
+private fun longWorkoutLabel(minutes: Int) = if (minutes <= 0) "Never" else "Over ${Fmt.hours(minutes)}"
+
+/** "4:30" (h:mm) or a number of hours such as "4.5"; returns minutes. */
+private fun parseHours(text: String): Int? {
+    val t = text.trim().removeSuffix("h").trim()
+    if (':' in t) {
+        val (h, m) = t.split(':', limit = 2).map { it.trim().toIntOrNull() ?: return null }
+        return if (m in 0..59 && h >= 0) h * 60 + m else null
+    }
+    return parseNumber(t)?.takeIf { it >= 0 }?.let { Math.round(it * 60).toInt() }
 }
 
 private fun defaultStep(u: WeightUnit) = if (u == WeightUnit.LB) 5.0 else 2.5
@@ -283,7 +321,7 @@ private fun <T> ChoiceDialog(title: String, options: List<T>, selected: T, label
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEach { o ->
                     Row(
                         Modifier.fillMaxWidth().selectable(o == selected, role = Role.RadioButton) { onSelect(o); onDismiss() }.padding(vertical = 10.dp),

@@ -21,6 +21,8 @@ data class Overview(
     val avgVolumePerMinute: Double,
     val firstWorkout: Long?,
     val lastWorkout: Long?,
+    /** Workouts whose recorded duration is over the cutoff and so is left out of the duration figures. */
+    val ignoredDurations: Int = 0,
 )
 
 data class PeriodPoint(
@@ -39,6 +41,8 @@ data class SessionPoint(
     val volume: Double,
     val sets: Int,
     val volumePerMinute: Double,
+    /** The recorded duration when it is over the cutoff ([durationSeconds] is then 0); otherwise 0. */
+    val ignoredDurationSeconds: Long = 0,
 )
 
 data class BodyPartShare(
@@ -111,4 +115,6 @@ data class RoutineStats(
     val last: SessionPoint,
     /** Oldest first. */
     val sessions: List<SessionPoint>,
+    /** Sessions whose duration is over the cutoff and so is left out of [duration]. */
+    val ignoredDurations: Int = 0,
 )

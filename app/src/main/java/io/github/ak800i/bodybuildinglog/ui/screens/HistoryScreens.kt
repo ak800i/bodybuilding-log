@@ -80,6 +80,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.ConfirmDialog
 import io.github.ak800i.bodybuildinglog.ui.components.DateTimePickerDialog
 import io.github.ak800i.bodybuildinglog.ui.components.EmptyState
 import io.github.ak800i.bodybuildinglog.ui.components.ExercisePickerDialog
+import io.github.ak800i.bodybuildinglog.ui.components.InfoNote
 import io.github.ak800i.bodybuildinglog.ui.components.LoadingBox
 import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
 import io.github.ak800i.bodybuildinglog.ui.components.SectionCard
@@ -331,9 +332,17 @@ fun SessionDetailScreen(nav: NavController, sessionId: Long) {
                 TileGrid(listOf(
                     { m -> StatTile("Training time", Fmt.duration(session.durationSeconds), m, sub = Fmt.clock(session.durationSeconds)) },
                     { m -> StatTile("Weight moved", Fmt.volume(volume, unit), m) },
-                    { m -> StatTile("Weight / minute", if (session.durationSeconds > 0) Fmt.weight(Math.round(volume / (session.durationSeconds / 60.0) * 10) / 10.0, unit) else "—", m) },
+                    { m -> StatTile("Weight / minute", if (session.durationSeconds > 0 && !settings.isOverlong(session.durationSeconds)) Fmt.weight(Math.round(volume / (session.durationSeconds / 60.0) * 10) / 10.0, unit) else "—", m) },
                     { m -> StatTile("Sets · reps", "${sets.size} · ${sets.sumOf { it.reps }}", m, sub = Fmt.count(grouped.size, "exercise")) },
                 ))
+            }
+            if (settings.isOverlong(session.durationSeconds)) {
+                item {
+                    InfoNote(
+                        "Longer than ${Fmt.hours(settings.longWorkoutMinutes)}, so this duration is left out of your statistics. Forgot to finish? Fix the duration.",
+                        action = { TextButton(onClick = { nav.navigate(Routes.sessionEdit(sessionId)) }) { Text("Fix") } },
+                    )
+                }
             }
             if (session.notes.isNotBlank()) item { SectionCard(title = "Notes") { Text(session.notes) } }
             summary?.records?.takeIf { it.isNotEmpty() }?.let { recs ->

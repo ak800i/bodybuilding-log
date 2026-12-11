@@ -76,6 +76,7 @@ that source. New releases install over old ones and keep your data.
   - how often you do it, days since last time, average and best volume, and recent workouts;
   - start the workout straight from there.
 - Routine cards in *Start workout* show the average and min–max duration; the workout screen shows how long that routine usually takes.
+- **Ignore long workouts** (*Settings → Statistics*, default: over 5h): a workout you forgot to finish still counts as a workout, but its duration is left out of every duration figure. These workouts are marked in routine stats and the workout details, with a quick way to fix the duration. Choose 2h–12h, a custom limit, or *Never*.
 - **Per-exercise progress:**
   - charts of estimated 1RM, max weight, volume, reps and duration;
   - a rep-max table for 1–12 reps;

@@ -26,6 +26,10 @@ object LegacyFixture {
     )
 
     const val PUSH = "Push Day"
+
+    /** This Push Day (about three weeks ago) was never finished and ran until the next morning. */
+    const val FORGOTTEN_ROTATION = 27
+    const val FORGOTTEN_EXTRA_SECONDS = 10 * 3600
     const val PULL = "Pull Day"
     const val LEGS = "Leg Day"
     const val BENCH = "Barbell Bench Press"
@@ -116,6 +120,7 @@ object LegacyFixture {
                 }
                 if (train) {
                     val (rid, def) = routines[rotation % routines.size]
+                    val forgotten = rotation == FORGOTTEN_ROTATION
                     rotation++
                     val sessionId = ++sessions
                     val weeks = java.time.temporal.ChronoUnit.DAYS.between(first, day) / 7.0
@@ -154,7 +159,7 @@ object LegacyFixture {
                     db.insertOrThrow(
                         "training_sessions", null,
                         cv(
-                            "_id" to sessionId, "duration" to (t - start), "startTimestamp" to start, "isFinished" to 1, "isComplete" to 1,
+                            "_id" to sessionId, "duration" to (t - start) + if (forgotten) FORGOTTEN_EXTRA_SECONDS else 0, "startTimestamp" to start, "isFinished" to 1, "isComplete" to 1,
                             "routineId" to rid, "totalWeight" to total,
                         ),
                     )

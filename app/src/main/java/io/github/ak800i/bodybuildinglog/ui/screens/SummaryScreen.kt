@@ -33,6 +33,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +63,7 @@ import io.github.ak800i.bodybuildinglog.ui.Fmt
 import io.github.ak800i.bodybuildinglog.ui.LocalSettings
 import io.github.ak800i.bodybuildinglog.ui.Routes
 import io.github.ak800i.bodybuildinglog.ui.components.ColorDot
+import io.github.ak800i.bodybuildinglog.ui.components.InfoNote
 import io.github.ak800i.bodybuildinglog.ui.components.LoadingBox
 import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
 import io.github.ak800i.bodybuildinglog.ui.components.SectionCard
@@ -126,6 +128,13 @@ fun SummaryScreen(nav: NavController, sessionId: Long) {
         }
         val bg = MaterialTheme.colorScheme.surface
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+            if (settings.isOverlong(s.durationSeconds)) {
+                InfoNote(
+                    "Longer than ${Fmt.hours(settings.longWorkoutMinutes)}, so this duration is left out of your statistics. Forgot to finish? Fix the duration.",
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    action = { TextButton(onClick = { nav.navigate(Routes.sessionEdit(sessionId)) }) { Text("Fix") } },
+                )
+            }
             Column(
                 Modifier
                     .drawWithContent {
@@ -163,7 +172,10 @@ fun SummaryContent(s: SessionSummary, data: DataBundle, unit: WeightUnit) {
     TileGrid(listOf(
         { m -> StatTile("Training time", Fmt.duration(s.durationSeconds), m, sub = Fmt.clock(s.durationSeconds)) },
         { m -> StatTile("Weight moved", Fmt.volume(s.volume, unit), m) },
-        { m -> StatTile("Weight / minute", Fmt.weight(Math.round(s.volumePerMinute * 10) / 10.0, unit), m) },
+        { m ->
+            val overlong = LocalSettings.current.isOverlong(s.durationSeconds)
+            StatTile("Weight / minute", if (overlong) "—" else Fmt.weight(Math.round(s.volumePerMinute * 10) / 10.0, unit), m)
+        },
         { m -> StatTile("Sets · reps", "${s.sets} · ${s.reps}", m, sub = Fmt.count(s.exercises, "exercise")) },
     ))
     val all = s.records.filter { it.scope == RecordScope.ALL_TIME }
