@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">Bodybuilding Log</string>
+    <string name="resting">Resting</string>
+    <string name="rest_over">Rest is over</string>
+    <string name="add_15s">+15 s</string>
+    <string name="skip_rest">Skip</string>
+    <string name="channel_timer">Rest timer</string>
+    <string name="channel_timer_desc">Countdown between sets</string>
+    <string name="channel_done">Rest finished</string>
+    <string name="channel_done_desc">Alert when the rest is over. Sound and vibration are set in the app settings.</string>
 </resources>
