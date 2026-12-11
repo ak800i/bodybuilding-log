@@ -75,6 +75,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.ceil
 
 private data class StatsData(
     val overview: Overview,
@@ -238,9 +240,14 @@ fun StatsScreen(nav: NavController) {
 @Composable
 private fun RoutinesCard(list: List<RoutineStats>, data: DataBundle, nav: NavController, modifier: Modifier) {
     val names = data.routines.associate { it.id to it.name }
-    val axisHi = list.maxOfOrNull { it.duration?.maxSeconds ?: 0L }?.toDouble() ?: 0.0
+    // Shared axis in 5-minute steps, padded below the shortest workout so short ranges stay readable.
+    val shown = list.take(8)
+    val gLo = shown.mapNotNull { it.duration?.minSeconds }.minOrNull()?.toDouble() ?: 0.0
+    val gHi = shown.mapNotNull { it.duration?.maxSeconds }.maxOrNull()?.toDouble() ?: 0.0
+    val axisHi = ceil(gHi / 300) * 300
+    val axisLo = (floor((gLo - (gHi - gLo) * 0.25) / 300) * 300).coerceIn(0.0, maxOf(0.0, axisHi - 600))
     SectionCard(modifier, title = "Routines", subtitle = "Workout duration: range, each workout and average") {
-        list.take(8).forEachIndexed { i, r ->
+        shown.forEachIndexed { i, r ->
             if (i > 0) Spacer(Modifier.height(4.dp))
             val d = r.duration
             Column(
@@ -260,7 +267,7 @@ private fun RoutinesCard(list: List<RoutineStats>, data: DataBundle, nav: NavCon
                 if (d != null && axisHi > 0) {
                     Spacer(Modifier.height(4.dp))
                     RangeBar(
-                        lo = d.minSeconds.toDouble(), hi = d.maxSeconds.toDouble(), mid = d.avgSeconds.toDouble(), axisLo = 0.0, axisHi = axisHi,
+                        lo = d.minSeconds.toDouble(), hi = d.maxSeconds.toDouble(), mid = d.avgSeconds.toDouble(), axisLo = axisLo, axisHi = axisHi,
                         marks = r.sessions.filter { it.durationSeconds > 0 }.map { it.durationSeconds.toDouble() },
                     )
                     Text(
@@ -268,6 +275,12 @@ private fun RoutinesCard(list: List<RoutineStats>, data: DataBundle, nav: NavCon
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+        if (axisHi > 0) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Text("Scale: " + (if (axisLo < 60) "0m" else Fmt.duration(axisLo.toLong())), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
+                Text(Fmt.duration(axisHi.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             }
         }
     }
