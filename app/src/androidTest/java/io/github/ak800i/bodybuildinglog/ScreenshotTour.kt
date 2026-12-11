@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -175,6 +176,8 @@ class ScreenshotTour {
             swipe()
             shot("stats-${i + 2}")
         }
+        scrollToKey("routines")
+        shot("stats-routines")
         tab("Body")
         waitText("Weight")
         shot("body")
@@ -284,9 +287,9 @@ class ScreenshotTour {
         clickDesc("Routine stats")
         waitText("on average")
         shot("routine-stats")
-        repeat(4) { i ->
-            swipe()
-            shot("routine-stats-${i + 2}")
+        listOf("last", "exercises", "muscles", "habits", "recent").forEach {
+            scrollToKey(it)
+            shot("routine-stats-$it")
         }
         click("Start workout")
         waitText("usually", substring = true)
@@ -342,6 +345,14 @@ class ScreenshotTour {
         for (i in 0 until count) {
             if (runCatching { compose.onAllNodes(verticalScroll)[i].performScrollToNode(hasText(text, substring)) }.isSuccess) break
         }
+        compose.waitForIdle()
+    }
+
+    /** Scrolls the lazy list holding the item with [key] so that the item is at the top. */
+    private fun scrollToKey(key: Any) {
+        val count = compose.onAllNodes(verticalScroll).fetchSemanticsNodes().size
+        val ok = (0 until count).any { i -> runCatching { compose.onAllNodes(verticalScroll)[i].performScrollToKey(key) }.isSuccess }
+        if (!ok) throw AssertionError("No list item with key '$key'")
         compose.waitForIdle()
     }
 

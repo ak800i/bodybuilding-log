@@ -164,7 +164,7 @@ fun StatsScreen(nav: NavController) {
                     )
                 }
             }
-            if (s.routines.isNotEmpty()) item { RoutinesCard(s.routines, data, nav, Modifier.padding(horizontal = 16.dp)) }
+            if (s.routines.isNotEmpty()) item(key = "routines") { RoutinesCard(s.routines, data, nav, Modifier.padding(horizontal = 16.dp)) }
             if (s.bodyParts.isNotEmpty()) item { BodyPartCard(s.bodyParts, unit, Modifier.padding(horizontal = 16.dp)) }
             item {
                 SectionCard(Modifier.padding(horizontal = 16.dp), title = "When you train") {

@@ -64,6 +64,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
 private data class ExerciseInsight(val exercise: Exercise, val last: ExerciseSessionStat?, val best: Double?)
@@ -144,14 +145,14 @@ fun RoutineStatsScreen(nav: NavController, routineId: Long) {
                     )
                 }
             } else {
-                item { DurationCard(st, nav, m) }
-                item { LastTimeCard(st, unit, nav, m) }
+                item(key = "duration") { DurationCard(st, nav, m) }
+                item(key = "last") { LastTimeCard(st, unit, nav, m) }
             }
-            if (ins.exercises.isNotEmpty()) item { ExercisesCard(ins.exercises, data, unit, nav, m) }
-            if (ins.muscles.isNotEmpty()) item { MusclesCard(ins.muscles, m) }
+            if (ins.exercises.isNotEmpty()) item(key = "exercises") { ExercisesCard(ins.exercises, data, unit, nav, m) }
+            if (ins.muscles.isNotEmpty()) item(key = "muscles") { MusclesCard(ins.muscles, m) }
             if (st != null) {
-                item { HabitsCard(st, unit, m) }
-                item { RecentCard(st, unit, nav, m) }
+                item(key = "habits") { HabitsCard(st, unit, m) }
+                item(key = "recent") { RecentCard(st, unit, nav, m) }
             }
         }
     }
@@ -209,7 +210,7 @@ private fun DurationCard(st: RoutineStats, nav: NavController, modifier: Modifie
             LineChart(
                 timed.map { ChartPoint(it.timestamp.toDouble(), it.durationSeconds / 60.0, Fmt.dateMed(it.timestamp)) },
                 height = 160.dp,
-                yFormat = { "${it.roundToLong()}m" },
+                yFormat = { if (abs(it - it.roundToLong()) < 0.05) "${it.roundToLong()}m" else "${Fmt.num1(it)}m" },
                 xFormat = { Fmt.dateShort(it.toLong()) },
                 selectedText = { "${it.label}: ${Fmt.duration((it.y * 60).roundToLong())}" },
             )
@@ -395,9 +396,9 @@ private fun RecentCard(st: RoutineStats, unit: WeightUnit, nav: NavController, m
                     Text(if (p.durationSeconds > 0) Fmt.duration(p.durationSeconds) else "–", style = MaterialTheme.typography.titleSmall)
                     if (avg != null && p.durationSeconds > 0 && (st.duration?.count ?: 0) > 1) {
                         val diff = p.durationSeconds - avg
-                        if (kotlin.math.abs(diff) >= 60) {
+                        if (abs(diff) >= 60) {
                             Text(
-                                (if (diff > 0) "+" else "−") + Fmt.duration(kotlin.math.abs(diff)),
+                                (if (diff > 0) "+" else "−") + Fmt.duration(abs(diff)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (diff > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
                             )
