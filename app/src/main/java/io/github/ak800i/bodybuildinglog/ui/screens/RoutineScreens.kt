@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Link
@@ -165,6 +166,7 @@ fun RoutinesScreen(nav: NavController) {
                                             nav.navigate(Routes.WORKOUT)
                                         }
                                     })
+                                    DropdownMenuItem(text = { Text("Statistics") }, leadingIcon = { Icon(Icons.Filled.Insights, null) }, onClick = { menu = false; nav.navigate(Routes.routineStats(r.id)) })
                                     DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; nav.navigate(Routes.routine(r.id)) })
                                     DropdownMenuItem(text = { Text("Duplicate") }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) }, onClick = {
                                         menu = false

@@ -63,10 +63,19 @@ that source. New releases install over old ones and keep your data.
   - weekly or monthly workouts, volume, sets and time;
   - consistency heatmap with current and longest streak;
   - muscle-group balance;
+  - workout duration per routine (range, each workout and average) on a shared scale;
   - day-of-week and time-of-day habits;
   - most-trained exercises;
   - trends in duration, volume, density and sets;
   - recent PRs and strongest lifts.
+- **Routine stats** (insights button on each routine in *Start workout*, or *Statistics* in a routine's menu):
+  - workout duration: average, median, shortest, longest and last-5 average, a chart per workout, and when you'll likely finish if you start now;
+  - last time: date, duration, volume, sets and intensity compared with your average;
+  - top set last time and best estimated 1RM for each exercise in the routine;
+  - when each muscle group in the routine was last trained;
+  - how often you do it, days since last time, average and best volume, and recent workouts;
+  - start the workout straight from there.
+- Routine cards in *Start workout* show the average and min–max duration; the workout screen shows how long that routine usually takes.
 - **Per-exercise progress:**
   - charts of estimated 1RM, max weight, volume, reps and duration;
   - a rep-max table for 1–12 reps;

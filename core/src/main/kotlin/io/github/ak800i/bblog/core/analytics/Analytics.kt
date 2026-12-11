@@ -112,10 +112,69 @@ class Analytics(
         return out
     }
 
-    fun sessionSeries(from: Long? = null, to: Long? = null): List<SessionPoint> = sessionsIn(from, to).map { s ->
+    fun sessionSeries(from: Long? = null, to: Long? = null): List<SessionPoint> = sessionsIn(from, to).map(::point)
+
+    private fun point(s: Session): SessionPoint {
         val sets = setsBySession[s.id].orEmpty()
         val volume = sets.sumOf { it.volume }
-        SessionPoint(s.id, s.startTime, s.durationSeconds, volume, sets.size, if (s.durationSeconds > 0) volume / (s.durationSeconds / 60.0) else 0.0)
+        return SessionPoint(s.id, s.startTime, s.durationSeconds, volume, sets.size, if (s.durationSeconds > 0) volume / (s.durationSeconds / 60.0) else 0.0)
+    }
+
+    /** Stats of the sessions started from routine [routineId], or null when there are none in the period. */
+    fun routineStats(routineId: Long, from: Long? = null, to: Long? = null): RoutineStats? =
+        routineStatsOf(routineId, sessionsIn(from, to).filter { it.routineId == routineId })
+
+    /** [routineStats] for every routine trained in the period, most frequent first. Free workouts are skipped. */
+    fun allRoutineStats(from: Long? = null, to: Long? = null): List<RoutineStats> =
+        sessionsIn(from, to).filter { it.routineId != null }.groupBy { it.routineId!! }
+            .mapNotNull { (id, list) -> routineStatsOf(id, list) }
+            .sortedWith(compareByDescending<RoutineStats> { it.workouts }.thenByDescending { it.last.timestamp })
+
+    private fun routineStatsOf(routineId: Long, list: List<Session>): RoutineStats? {
+        if (list.isEmpty()) return null
+        val points = list.map(::point)
+        val gaps = list.zipWithNext { a, b -> ChronoUnit.DAYS.between(date(a.startTime), date(b.startTime)) }
+        return RoutineStats(
+            routineId = routineId,
+            workouts = points.size,
+            duration = durationStats(points),
+            avgVolume = points.sumOf { it.volume } / points.size,
+            bestVolume = points.maxBy { it.volume },
+            avgSets = points.sumOf { it.sets }.toDouble() / points.size,
+            avgDaysBetween = if (gaps.isEmpty()) null else gaps.average(),
+            first = points.first(),
+            last = points.last(),
+            sessions = points,
+        )
+    }
+
+    private fun durationStats(points: List<SessionPoint>, recent: Int = 5): DurationStats? {
+        val timed = points.filter { it.durationSeconds > 0 }
+        if (timed.isEmpty()) return null
+        val sorted = timed.map { it.durationSeconds }.sorted()
+        val n = sorted.size
+        val median = if (n % 2 == 1) sorted[n / 2] else (sorted[n / 2 - 1] + sorted[n / 2]) / 2
+        val latest = timed.takeLast(recent)
+        return DurationStats(
+            count = n,
+            avgSeconds = sorted.sum() / n,
+            medianSeconds = median,
+            minSeconds = sorted.first(),
+            maxSeconds = sorted.last(),
+            recentAvgSeconds = latest.sumOf { it.durationSeconds } / latest.size,
+            shortest = timed.minBy { it.durationSeconds },
+            longest = timed.maxBy { it.durationSeconds },
+        )
+    }
+
+    /** Start time of the latest workout that trained each body part (by id). */
+    fun lastTrainedByBodyPart(): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        for (s in sessions) for (set in setsBySession[s.id].orEmpty()) {
+            val bp = exercises[set.exerciseId]?.bodyPartId ?: continue
+            out[bp] = s.startTime
+        }
+        return out
     }
 
     /** Number of workouts per calendar day. */

@@ -192,7 +192,21 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
                 title = {
                     Column {
                         Text(session.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        ElapsedText(session.startTime)
+                        val usual = remember(data.sessions, session.routineId) {
+                            session.routineId?.let { rid ->
+                                data.sessions.filter { it.finished && it.routineId == rid && it.durationSeconds > 0 }
+                                    .takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.durationSeconds } / l.size }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ElapsedText(session.startTime)
+                            if (usual != null) {
+                                Text(
+                                    " · usually ${Fmt.duration(usual)}", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 },
                 navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },

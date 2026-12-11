@@ -77,6 +77,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val DATA = "data"
     fun routine(id: Long) = "routine/$id"
+    fun routineStats(id: Long) = "routineStats/$id"
     fun summary(id: Long) = "summary/$id"
     fun session(id: Long) = "session/$id"
     fun sessionEdit(id: Long) = "sessionEdit/$id"
@@ -164,6 +165,9 @@ fun AppNav() {
             composable(Routes.ROUTINES) { RoutinesScreen(nav) }
             composable("routine/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
                 RoutineEditorScreen(nav, it.arguments!!.getLong("id"))
+            }
+            composable("routineStats/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
+                RoutineStatsScreen(nav, it.arguments!!.getLong("id"))
             }
             composable(Routes.START) { StartWorkoutScreen(nav) }
             composable(Routes.WORKOUT) { WorkoutScreen(nav) }

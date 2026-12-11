@@ -83,3 +83,32 @@ data class PrEvent(
 )
 
 data class ExerciseBest(val exercise: Exercise, val oneRm: Double, val set: LoggedSet)
+
+/** Duration of the sessions of one routine; sessions without a recorded duration are ignored. */
+data class DurationStats(
+    val count: Int,
+    val avgSeconds: Long,
+    val medianSeconds: Long,
+    val minSeconds: Long,
+    val maxSeconds: Long,
+    /** Average of the last five timed sessions. */
+    val recentAvgSeconds: Long,
+    val shortest: SessionPoint,
+    val longest: SessionPoint,
+)
+
+/** What to expect from a routine, based on the past sessions started from it. */
+data class RoutineStats(
+    val routineId: Long,
+    val workouts: Int,
+    val duration: DurationStats?,
+    val avgVolume: Double,
+    val bestVolume: SessionPoint,
+    val avgSets: Double,
+    /** Average calendar days between consecutive sessions; null with fewer than two. */
+    val avgDaysBetween: Double?,
+    val first: SessionPoint,
+    val last: SessionPoint,
+    /** Oldest first. */
+    val sessions: List<SessionPoint>,
+)

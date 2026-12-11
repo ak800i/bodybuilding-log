@@ -171,4 +171,80 @@ class AnalyticsTest {
         val best = a.bestOneRmPerExercise()
         assertEquals(115.5, best.first { it.exercise.id == 1L }.oneRm, 1e-9)
     }
+    @Test
+    fun routineDurationMinMaxAvgIgnoresUntimedSessions() {
+        h.session(mon, 50, 7, "Push", t(1, 100.0, 5))
+        val shortest = h.session(mon.plusDays(2), 40, 7, "Push", t(1, 100.0, 5))
+        h.session(mon.plusDays(3), 30, 8, "Legs", t(2, 100.0, 5))
+        h.session(mon.plusDays(4), 0, 7, "Push", t(1, 100.0, 5))
+        val longest = h.session(mon.plusDays(6), 60, 7, "Push", t(1, 100.0, 5))
+        val r = analytics(h.build()).routineStats(7)!!
+        assertEquals(4, r.workouts)
+        val d = r.duration!!
+        assertEquals(3, d.count)
+        assertEquals(50 * 60L, d.avgSeconds)
+        assertEquals(50 * 60L, d.medianSeconds)
+        assertEquals(40 * 60L, d.minSeconds)
+        assertEquals(60 * 60L, d.maxSeconds)
+        assertEquals(shortest, d.shortest.sessionId)
+        assertEquals(longest, d.longest.sessionId)
+    }
+
+    @Test
+    fun routineRecentDurationUsesLastFiveAndMedianOfEvenCount() {
+        listOf(10L, 20, 30, 40, 50, 60).forEachIndexed { i, m -> h.session(mon.plusDays(i.toLong()), m, 7, "Push", t(1, 100.0, 5)) }
+        val d = analytics(h.build()).routineStats(7)!!.duration!!
+        assertEquals(40 * 60L, d.recentAvgSeconds)
+        assertEquals(35 * 60L, d.medianSeconds)
+        assertEquals(35 * 60L, d.avgSeconds)
+    }
+
+    @Test
+    fun routineVolumeSetsAndFrequency() {
+        h.session(mon, 60, 7, "Push", t(1, 100.0, 5), t(1, 100.0, 5))
+        val best = h.session(mon.plusDays(2), 60, 7, "Push", t(1, 100.0, 10), t(1, 100.0, 10), t(1, 100.0, 10))
+        val last = h.session(mon.plusDays(6), 60, 7, "Push", t(1, 100.0, 4))
+        val r = analytics(h.build()).routineStats(7)!!
+        assertEquals((1000.0 + 3000.0 + 400.0) / 3, r.avgVolume, 1e-9)
+        assertEquals(best, r.bestVolume.sessionId)
+        assertEquals(last, r.last.sessionId)
+        assertEquals(h.millis(mon), r.first.timestamp)
+        assertEquals(2.0, r.avgSets, 1e-9)
+        assertEquals(3.0, r.avgDaysBetween!!, 1e-9)
+        assertEquals(listOf(1L, best, last), r.sessions.map { it.sessionId })
+    }
+
+    @Test
+    fun routineStatsRespectPeriodAndUnknownRoutine() {
+        h.session(mon, 90, 7, "Push", t(1, 100.0, 5))
+        h.session(mon.plusDays(10), 30, 7, "Push", t(1, 100.0, 5))
+        val a = analytics(h.build())
+        val r = a.routineStats(7, from = h.millis(mon.plusDays(1)))!!
+        assertEquals(1, r.workouts)
+        assertEquals(30 * 60L, r.duration!!.maxSeconds)
+        assertNull(r.avgDaysBetween)
+        assertNull(a.routineStats(99))
+        assertNull(a.routineStats(7, from = h.millis(mon.plusDays(20))))
+    }
+
+    @Test
+    fun allRoutineStatsSkipsFreeWorkoutsAndSortsByCount() {
+        h.session(mon, 60, 8, "Legs", t(2, 100.0, 5))
+        h.session(mon.plusDays(1), 60, 7, "Push", t(1, 100.0, 5))
+        h.session(mon.plusDays(2), 60, 7, "Push", t(1, 100.0, 5))
+        h.session(mon.plusDays(3), 60, null, "Free", t(1, 100.0, 5))
+        val all = analytics(h.build()).allRoutineStats()
+        assertEquals(listOf(7L, 8L), all.map { it.routineId })
+        assertEquals(listOf(2, 1), all.map { it.workouts })
+    }
+
+    @Test
+    fun lastTrainedByBodyPart() {
+        h.session(mon, 60, null, "A", t(1, 100.0, 5), t(2, 100.0, 5))
+        h.session(mon.plusDays(3), 60, null, "B", t(1, 100.0, 5))
+        val last = analytics(h.build()).lastTrainedByBodyPart()
+        assertEquals(h.millis(mon.plusDays(3)), last[1L])
+        assertEquals(h.millis(mon), last[6L])
+        assertNull(last[2L])
+    }
 }

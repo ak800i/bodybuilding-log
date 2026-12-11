@@ -274,6 +274,25 @@ class ScreenshotTour {
         shot("empty-body")
     }
 
+    @Test
+    fun g_routineStats() {
+        TestData.loadFixture(app, ::quietSettings)
+        start("g")
+        click("Start workout")
+        waitText("avg ", substring = true)
+        shot("start-workout-durations")
+        clickDesc("Routine stats")
+        waitText("on average")
+        shot("routine-stats")
+        repeat(4) { i ->
+            swipe()
+            shot("routine-stats-${i + 2}")
+        }
+        click("Start workout")
+        waitText("usually", substring = true)
+        shot("workout-usually")
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private fun exists(text: String, substring: Boolean) =

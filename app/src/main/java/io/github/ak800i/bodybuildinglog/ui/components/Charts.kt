@@ -526,3 +526,36 @@ fun Sparkline(values: List<Double>, modifier: Modifier = Modifier, color: Color 
         drawCircle(color, 3.dp.toPx(), Offset(lx, ly))
     }
 }
+
+/**
+ * Min–max range on a shared axis: a tinted span from [lo] to [hi], a dot per value in [marks]
+ * and a solid tick at [mid] (e.g. the average). Rows drawn with the same axis are comparable.
+ */
+@Composable
+fun RangeBar(
+    lo: Double,
+    hi: Double,
+    mid: Double,
+    axisLo: Double,
+    axisHi: Double,
+    modifier: Modifier = Modifier,
+    marks: List<Double> = emptyList(),
+    color: Color = MaterialTheme.colorScheme.primary,
+    height: Dp = 14.dp,
+) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val span = (axisHi - axisLo).takeIf { it > 0 } ?: 1.0
+        val r = 3.dp.toPx()
+        fun x(v: Double) = (((v - axisLo) / span).toFloat().coerceIn(0f, 1f)) * (size.width - 2 * r) + r
+        val cy = size.height / 2
+        val bar = size.height * 0.5f
+        drawRoundRect(track, Offset(0f, cy - bar / 2), Size(size.width, bar), CornerRadius(bar / 2))
+        val x0 = x(lo)
+        val x1 = maxOf(x(hi), x0 + 2 * r)
+        drawRoundRect(color.copy(alpha = 0.3f), Offset(x0 - r, cy - bar / 2), Size(x1 - x0 + 2 * r, bar), CornerRadius(bar / 2))
+        marks.forEach { drawCircle(color.copy(alpha = 0.55f), r * 0.8f, Offset(x(it), cy)) }
+        val xm = x(mid)
+        drawLine(color, Offset(xm, 0f), Offset(xm, size.height), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+    }
+}

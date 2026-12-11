@@ -16,7 +16,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,8 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import io.github.ak800i.bblog.core.analytics.Analytics
+import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.training.TrainingLogic
 import io.github.ak800i.bodybuildinglog.ui.Fmt
+import io.github.ak800i.bodybuildinglog.ui.LocalSettings
 import io.github.ak800i.bodybuildinglog.ui.Routes
 import io.github.ak800i.bodybuildinglog.ui.components.AppTopBar
 import io.github.ak800i.bodybuildinglog.ui.components.ColorDot
@@ -53,20 +58,68 @@ import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Returns a function that starts a workout from a routine (null = empty workout) and opens it in place of the
+ * calling screen. When a workout with logged sets is in progress it first asks to finish it.
+ */
+@Composable
+fun rememberWorkoutStarter(nav: NavController, data: DataBundle?): (Long?) -> Unit {
+    val container = LocalContainer.current
+    val scope = rememberUiScope()
+    var pending by remember { mutableStateOf<Long?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    val active = data?.sessions?.lastOrNull { !it.finished }
+    val activeHasSets = data != null && active != null && data.sets.any { it.sessionId == active.id }
+
+    fun launch(routineId: Long?) {
+        // Leave the start flow behind: back from the workout returns to where "Start workout" was first opened.
+        val fromStart = runCatching { nav.getBackStackEntry(Routes.START) }.isSuccess
+        val here = nav.currentBackStackEntry?.destination?.id
+        scope.launch {
+            container.restTimer.cancel()
+            container.repo.startSession(routineId)
+            container.settings.update { it.copy(activeExerciseId = 0) }
+            nav.navigate(Routes.WORKOUT) {
+                if (fromStart) popUpTo(Routes.START) { inclusive = true } else if (here != null) popUpTo(here) { inclusive = true }
+            }
+        }
+    }
+
+    if (asking) {
+        ConfirmDialog(
+            title = "Finish current workout?",
+            text = "\"${active?.title}\" is still in progress. It will be finished and saved before the new workout starts.",
+            confirm = "Finish & start",
+            onConfirm = {
+                val target = pending
+                scope.launch {
+                    container.restTimer.cancel()
+                    active?.let { container.repo.finishSession(it.id) }
+                    launch(target)
+                }
+            },
+            onDismiss = { pending = null; asking = false },
+        )
+    }
+    return { routineId ->
+        if (activeHasSets) {
+            pending = routineId
+            asking = true
+        } else launch(routineId)
+    }
+}
 
 @Composable
 fun StartWorkoutScreen(nav: NavController) {
     val container = LocalContainer.current
+    val settings = LocalSettings.current
     val data = rememberData()
     val scope = rememberUiScope()
-    var pending by remember { mutableStateOf<Long?>(null) }
-    var pendingEmpty by remember { mutableStateOf(false) }
-
-    fun launch(routineId: Long?) = scope.launch {
-        container.restTimer.cancel()
-        container.repo.startSession(routineId)
-        container.settings.update { it.copy(activeExerciseId = 0) }
-        nav.navigate(Routes.WORKOUT) { popUpTo(Routes.START) { inclusive = true } }
+    val start = rememberWorkoutStarter(nav, data)
+    val routineStats by rememberComputed(data, settings.excludeWarmups) {
+        data?.let { Analytics(it, ZoneId.systemDefault(), settings.formula, settings.excludeWarmups).allRoutineStats().associateBy { r -> r.routineId } }
     }
 
     Scaffold(
@@ -82,12 +135,6 @@ fun StartWorkoutScreen(nav: NavController) {
         }
         val active = data.sessions.lastOrNull { !it.finished }
         val activeHasSets = active != null && data.sets.any { it.sessionId == active.id }
-        fun start(routineId: Long?) {
-            if (activeHasSets) {
-                pending = routineId
-                pendingEmpty = routineId == null
-            } else launch(routineId)
-        }
         val routines = data.routines.sortedBy { it.sortOrder }
         val today = LocalDate.now()
         LazyColumn(
@@ -142,8 +189,9 @@ fun StartWorkoutScreen(nav: NavController) {
                 val exercises = data.exercises.associateBy { it.id }
                 val bodyParts = data.bodyParts.associateBy { it.id }
                 val last = data.sessions.filter { it.finished && it.routineId == r.id }.maxOfOrNull { it.startTime }
+                val duration = routineStats?.get(r.id)?.duration
                 Card(onClick = { start(r.id) }, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(r.name, style = MaterialTheme.typography.titleMedium)
                             Text(
@@ -151,6 +199,17 @@ fun StartWorkoutScreen(nav: NavController) {
                                     (last?.let { " · last done ${TrainingLogic.relativeDay(Fmt.date(it), today)}" } ?: " · not done yet"),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (duration != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                                    Icon(Icons.Filled.Timer, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        if (duration.count == 1) "took ${Fmt.duration(duration.avgSeconds)}"
+                                        else "avg ${Fmt.duration(duration.avgSeconds)} · ${Fmt.duration(duration.minSeconds)}–${Fmt.duration(duration.maxSeconds)}",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                             if (items.isNotEmpty()) {
                                 Spacer(Modifier.size(6.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,7 +225,10 @@ fun StartWorkoutScreen(nav: NavController) {
                                 }
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(4.dp))
+                        IconButton(onClick = { nav.navigate(Routes.routineStats(r.id)) }) {
+                            Icon(Icons.Filled.Insights, "Routine stats", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Icon(Icons.Filled.PlayArrow, "Start", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -175,23 +237,5 @@ fun StartWorkoutScreen(nav: NavController) {
                 item { TextButton(onClick = { nav.navigate(Routes.routine(0)) }) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("New routine") } }
             }
         }
-    }
-
-    if (pending != null || pendingEmpty) {
-        val active = data?.sessions?.lastOrNull { !it.finished }
-        ConfirmDialog(
-            title = "Finish current workout?",
-            text = "\"${active?.title}\" is still in progress. It will be finished and saved before the new workout starts.",
-            confirm = "Finish & start",
-            onConfirm = {
-                val target = pending
-                scope.launch {
-                    container.restTimer.cancel()
-                    active?.let { container.repo.finishSession(it.id) }
-                    launch(target)
-                }
-            },
-            onDismiss = { pending = null; pendingEmpty = false },
-        )
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -42,11 +43,14 @@ import io.github.ak800i.bblog.core.analytics.ExerciseUsage
 import io.github.ak800i.bblog.core.analytics.Overview
 import io.github.ak800i.bblog.core.analytics.PeriodPoint
 import io.github.ak800i.bblog.core.analytics.PrEvent
+import io.github.ak800i.bblog.core.analytics.RoutineStats
 import io.github.ak800i.bblog.core.analytics.SessionPoint
+import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bodybuildinglog.data.WeightUnit
 import io.github.ak800i.bodybuildinglog.ui.Fmt
 import io.github.ak800i.bodybuildinglog.ui.LocalSettings
 import io.github.ak800i.bodybuildinglog.ui.Routes
+import io.github.ak800i.bodybuildinglog.ui.components.RangeBar
 import io.github.ak800i.bodybuildinglog.ui.components.AppTopBar
 import io.github.ak800i.bodybuildinglog.ui.components.Bar
 import io.github.ak800i.bodybuildinglog.ui.components.BarChart
@@ -85,6 +89,7 @@ private data class StatsData(
     val sessions: List<SessionPoint>,
     val prs: List<PrEvent>,
     val bests: List<ExerciseBest>,
+    val routines: List<RoutineStats>,
 )
 
 private enum class BucketMetric(val label: String) { WORKOUTS("Workouts"), VOLUME("Volume"), SETS("Sets"), TIME("Time") }
@@ -128,6 +133,7 @@ fun StatsScreen(nav: NavController) {
                 sessions = a.sessionSeries(from),
                 prs = a.recentPrs(from, limit = 10),
                 bests = a.bestOneRmPerExercise(from).take(10),
+                routines = a.allRoutineStats(from),
             )
         }
         val s = stats ?: run { LoadingBox(Modifier.padding(padding)); return@Scaffold }
@@ -158,6 +164,7 @@ fun StatsScreen(nav: NavController) {
                     )
                 }
             }
+            if (s.routines.isNotEmpty()) item { RoutinesCard(s.routines, data, nav, Modifier.padding(horizontal = 16.dp)) }
             if (s.bodyParts.isNotEmpty()) item { BodyPartCard(s.bodyParts, unit, Modifier.padding(horizontal = 16.dp)) }
             item {
                 SectionCard(Modifier.padding(horizontal = 16.dp), title = "When you train") {
@@ -221,6 +228,45 @@ fun StatsScreen(nav: NavController) {
                             Text(Fmt.weight(Math.round(b.oneRm * 10) / 10.0, unit), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Duration range per routine on a shared axis, so routines can be compared at a glance. */
+@Composable
+private fun RoutinesCard(list: List<RoutineStats>, data: DataBundle, nav: NavController, modifier: Modifier) {
+    val names = data.routines.associate { it.id to it.name }
+    val axisHi = list.maxOfOrNull { it.duration?.maxSeconds ?: 0L }?.toDouble() ?: 0.0
+    SectionCard(modifier, title = "Routines", subtitle = "Workout duration: range, each workout and average") {
+        list.take(8).forEachIndexed { i, r ->
+            if (i > 0) Spacer(Modifier.height(4.dp))
+            val d = r.duration
+            Column(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .clickable { nav.navigate(Routes.routineStats(r.routineId)) }.padding(vertical = 6.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        names[r.routineId] ?: data.sessions.lastOrNull { it.routineId == r.routineId }?.title ?: "Routine",
+                        style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${r.workouts}×" + (d?.let { " · avg ${Fmt.duration(it.avgSeconds)}" } ?: ""),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (d != null && axisHi > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    RangeBar(
+                        lo = d.minSeconds.toDouble(), hi = d.maxSeconds.toDouble(), mid = d.avgSeconds.toDouble(), axisLo = 0.0, axisHi = axisHi,
+                        marks = r.sessions.filter { it.durationSeconds > 0 }.map { it.durationSeconds.toDouble() },
+                    )
+                    Text(
+                        if (d.count == 1) Fmt.duration(d.minSeconds) else "${Fmt.duration(d.minSeconds)} – ${Fmt.duration(d.maxSeconds)}",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

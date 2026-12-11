@@ -12,4 +12,5 @@ In the original app, tap **Export → Backup for later restoration** and choose 
 ### Highlights
 - Log workouts the same way as before: routines, supersets, rest timer with notification, history, records, measurements.
 - Statistics: training volume and frequency trends, a consistency heatmap and streaks, and muscle-group balance. Also day-of-week and time-of-day habits, PR timelines, rep maxes and estimated 1RM charts.
+- Routine stats before you start: average, shortest and longest workout duration, expected finish time, last time's numbers, per-exercise targets and muscle recovery. Open them with the insights button on a routine in *Start workout*.
 - CSV export compatible with the original app, plus full JSON backups.
