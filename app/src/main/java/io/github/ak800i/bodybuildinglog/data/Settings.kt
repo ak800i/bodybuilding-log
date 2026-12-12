@@ -32,6 +32,7 @@ data class AppSettings(
     /** Workouts recorded as longer than this (e.g. never finished) are left out of duration stats; 0 = never. */
     val longWorkoutMinutes: Int = 300,
     val lastWorkoutsCount: Int = 3,
+    val routineSort: RoutineSort = RoutineSort.CUSTOM,
     /** Short, Medium, Long, Short 2, Medium 2, Long 2 (original app's six presets). */
     val restPresets: List<Int> = DEFAULT_PRESETS,
     val customRest: Int = 90,
@@ -75,6 +76,7 @@ class SettingsStore(private val context: Context) {
         val excludeWarmups = booleanPreferencesKey("exclude_warmups")
         val longWorkout = intPreferencesKey("long_workout_minutes")
         val lastWorkouts = intPreferencesKey("last_workouts")
+        val routineSort = stringPreferencesKey("routine_sort")
         val restPresets = stringPreferencesKey("rest_presets")
         val customRest = intPreferencesKey("custom_rest")
         val lastRest = intPreferencesKey("last_rest")
@@ -104,6 +106,7 @@ class SettingsStore(private val context: Context) {
             excludeWarmups = p[K.excludeWarmups] ?: d.excludeWarmups,
             longWorkoutMinutes = p[K.longWorkout] ?: d.longWorkoutMinutes,
             lastWorkoutsCount = p[K.lastWorkouts] ?: d.lastWorkoutsCount,
+            routineSort = RoutineSort.entries.firstOrNull { it.name == p[K.routineSort] } ?: d.routineSort,
             restPresets = p[K.restPresets]?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 6 } ?: d.restPresets,
             customRest = p[K.customRest] ?: d.customRest,
             lastRest = p[K.lastRest] ?: d.lastRest,
@@ -134,6 +137,7 @@ class SettingsStore(private val context: Context) {
             p[K.excludeWarmups] = s.excludeWarmups
             p[K.longWorkout] = s.longWorkoutMinutes
             p[K.lastWorkouts] = s.lastWorkoutsCount
+            p[K.routineSort] = s.routineSort.name
             p[K.restPresets] = s.restPresets.joinToString(",")
             p[K.customRest] = s.customRest
             p[K.lastRest] = s.lastRest

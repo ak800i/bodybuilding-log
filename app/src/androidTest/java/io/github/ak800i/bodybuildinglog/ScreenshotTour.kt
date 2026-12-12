@@ -15,6 +15,8 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -30,6 +32,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.model.DefaultBodyParts
+import io.github.ak800i.bblog.core.model.Routine
+import io.github.ak800i.bblog.core.model.Session
 import io.github.ak800i.bodybuildinglog.data.AppSettings
 import io.github.ak800i.bodybuildinglog.data.SettingsStore
 import io.github.ak800i.bodybuildinglog.data.ThemeMode
@@ -383,6 +387,57 @@ class ScreenshotTour {
         val uncapped = runBlocking { SettingsStore(app).current() }.analytics(data)
         assertEquals(0, uncapped.overview().ignoredDurations)
         assertEquals(data.sessions.sumOf { it.durationSeconds }, uncapped.overview().totalDurationSeconds)
+    }
+
+    @Test
+    fun j_dragRoutineAndSwitchSort() {
+        TestData.awaitFirstLaunchSeeding(app)
+        runBlocking {
+            val now = System.currentTimeMillis()
+            app.container.repo.replaceAll(DataBundle(
+                routines = listOf(Routine(1, "Alpha"), Routine(2, "Bravo", sortOrder = 1), Routine(3, "Charlie", sortOrder = 2)),
+                sessions = listOf(Session(1, 1, "Alpha", now - 86_400_000), Session(2, 3, "Charlie", now)),
+            ))
+            app.container.settings.update { quietSettings(AppSettings(seeded = true)) }
+        }
+        start("j")
+        click("Routines")
+        fun assertOrder(vararg names: String) {
+            compose.waitUntil(10_000) {
+                val tops = names.map { name ->
+                    compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot.top
+                }
+                tops.zipWithNext().all { (a, b) -> a < b }
+            }
+        }
+        assertOrder("Alpha", "Bravo", "Charlie")
+        fun handle(name: String) = compose.onNodeWithContentDescription("Drag $name", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.center
+        val from = handle("Bravo")
+        val to = handle("Alpha")
+        val root = compose.onRoot()
+        root.performTouchInput { down(from); moveTo(from + (to - from) * 0.3f) }
+        compose.waitForIdle()
+        root.performTouchInput { moveTo(to) }
+        assertOrder("Bravo", "Alpha", "Charlie")
+        root.performTouchInput { up() }
+        compose.waitUntil(10_000) {
+            runBlocking { app.container.repo.snapshot().routines.map { it.id } } == listOf(2L, 1L, 3L)
+        }
+        clickDesc("Sort routines")
+        click("Last used")
+        assertOrder("Charlie", "Alpha", "Bravo")
+        requireNotNull(scenario).recreate()
+        waitText("Charlie")
+        assertOrder("Charlie", "Alpha", "Bravo")
+        back()
+        click("Start workout")
+        waitText("Charlie")
+        assertOrder("Charlie", "Alpha", "Bravo")
+        clickDesc("Edit routines")
+        clickDesc("Sort routines")
+        click("Custom")
+        assertOrder("Bravo", "Alpha", "Charlie")
     }
 
     // ------------------------------------------------------------------ helpers

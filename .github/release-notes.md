@@ -10,6 +10,7 @@ Updates install over the previous version and keep your data. Every release is s
 In the original app, tap **Export → Backup for later restoration** and choose a folder; this writes `bbworkoutlog.db`. **Export to CSV** works too. Then open **Import / Export → Import file** in this app and pick the file. You'll see a preview before anything is written, and you can merge it with existing data or replace it.
 
 ### Highlights
+- In **Routines**, drag the handle to change your **Custom** order, or tap the sort button for **Last used**. **Start workout** follows the same order. Switching modes keeps your custom arrangement.
 - Log workouts the same way as before: routines, supersets, rest timer with notification, history, records, measurements.
 - Statistics: training volume and frequency trends, a consistency heatmap and streaks, and muscle-group balance. Also day-of-week and time-of-day habits, PR timelines, rep maxes and estimated 1RM charts.
 - Routine stats before you start: average, shortest and longest workout duration, expected finish time, last time's numbers, per-exercise targets and muscle recovery. Open them with the insights button on a routine in *Start workout*.

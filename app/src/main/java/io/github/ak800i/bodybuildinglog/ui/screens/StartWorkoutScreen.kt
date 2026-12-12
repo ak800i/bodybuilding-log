@@ -44,6 +44,7 @@ import androidx.navigation.NavController
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.training.TrainingLogic
 import io.github.ak800i.bodybuildinglog.ui.Fmt
+import io.github.ak800i.bodybuildinglog.data.routineList
 import io.github.ak800i.bodybuildinglog.ui.LocalSettings
 import io.github.ak800i.bodybuildinglog.ui.Routes
 import io.github.ak800i.bodybuildinglog.ui.components.AppTopBar
@@ -133,7 +134,7 @@ fun StartWorkoutScreen(nav: NavController) {
         }
         val active = data.sessions.lastOrNull { !it.finished }
         val activeHasSets = active != null && data.sets.any { it.sessionId == active.id }
-        val routines = data.routines.sortedBy { it.sortOrder }
+        val routines = remember(data.routines, data.sessions, settings.routineSort) { data.routineList(settings.routineSort) }
         val today = LocalDate.now()
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -182,11 +183,10 @@ fun StartWorkoutScreen(nav: NavController) {
                     }
                 }
             }
-            items(routines, key = { it.id }) { r ->
+            items(routines, key = { it.routine.id }) { (r, last) ->
                 val items = data.routineExercises.filter { it.routineId == r.id }.sortedBy { it.position }
                 val exercises = data.exercises.associateBy { it.id }
                 val bodyParts = data.bodyParts.associateBy { it.id }
-                val last = data.sessions.filter { it.finished && it.routineId == r.id }.maxOfOrNull { it.startTime }
                 val duration = routineStats?.get(r.id)?.duration
                 Card(onClick = { start(r.id) }, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {

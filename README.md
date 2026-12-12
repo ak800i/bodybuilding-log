@@ -58,6 +58,7 @@ that source. New releases install over old ones and keep your data.
 - CSV export in the original's layout, and full backup and restore.
 
 **Better than the original**
+- **Routine order:** Open **Routines** and use the sort button at the top right. In **Custom**, drag a routine by its handle, or use **Move up / Move down** in its menu. **Last used** puts the most recently completed workouts' routines first, with unused routines last. Switching back restores your custom order. **Start workout** follows the same selection.
 - **Statistics tab:**
   - pick a period (4 weeks, 3 months, 6 months, 1 year or all time); every total is compared with the previous period;
   - weekly or monthly workouts, volume, sets and time;

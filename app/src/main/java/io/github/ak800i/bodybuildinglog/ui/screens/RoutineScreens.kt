@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -58,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,9 +74,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import io.github.ak800i.bblog.core.model.Routine
+import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.model.RoutineExercise
 import io.github.ak800i.bblog.core.training.TrainingLogic
 import io.github.ak800i.bodybuildinglog.data.AppSettings
+import io.github.ak800i.bodybuildinglog.data.RoutineListEntry
+import io.github.ak800i.bodybuildinglog.data.RoutineSort
+import io.github.ak800i.bodybuildinglog.data.routineList
 import io.github.ak800i.bodybuildinglog.ui.Fmt
 import io.github.ak800i.bodybuildinglog.ui.LocalSettings
 import io.github.ak800i.bodybuildinglog.ui.Routes
@@ -86,6 +95,8 @@ import io.github.ak800i.bodybuildinglog.ui.components.TextInputDialog
 import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.launch
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDate
 
 @Composable
@@ -93,9 +104,31 @@ fun RoutinesScreen(nav: NavController) {
     val data = rememberData()
     val container = LocalContainer.current
     val scope = rememberUiScope()
+    val sort = LocalSettings.current.routineSort
+    val listState = rememberLazyListState()
+    var sortMenu by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Routine?>(null) }
     Scaffold(
-        topBar = { AppTopBar("Routines", onBack = { nav.popBackStack() }) },
+        topBar = {
+            AppTopBar("Routines", subtitle = sort.label, onBack = { nav.popBackStack() }, actions = {
+                Box {
+                    IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort routines") }
+                    DropdownMenu(sortMenu, { sortMenu = false }) {
+                        RoutineSort.entries.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.label) }, trailingIcon = {
+                                if (option == sort) Icon(Icons.Filled.Check, "Selected")
+                            }, onClick = {
+                                sortMenu = false
+                                if (option != sort) scope.launch {
+                                    container.settings.update { it.copy(routineSort = option) }
+                                    listState.scrollToItem(0)
+                                }
+                            })
+                        }
+                    }
+                }
+            })
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(onClick = { nav.navigate(Routes.routine(0)) }, icon = { Icon(Icons.Filled.Add, "New routine") }, text = { Text("New routine") })
         },
@@ -104,7 +137,9 @@ fun RoutinesScreen(nav: NavController) {
             LoadingBox(Modifier.padding(padding))
             return@Scaffold
         }
-        val routines = data.routines.sortedBy { it.sortOrder }
+        val saved = remember(data.routines, data.sessions, sort) { data.routineList(sort) }
+        var routines by remember(saved, sort) { mutableStateOf(saved) }
+        var saving by remember(saved, sort) { mutableStateOf(false) }
         if (routines.isEmpty()) {
             EmptyState(
                 Icons.AutoMirrored.Filled.PlaylistAdd, "No routines yet",
@@ -115,77 +150,56 @@ fun RoutinesScreen(nav: NavController) {
             }
             return@Scaffold
         }
-        val exercises = data.exercises.associateBy { it.id }
-        val bodyParts = data.bodyParts.associateBy { it.id }
-        val today = LocalDate.now()
+        fun move(from: Int, to: Int) {
+            routines = routines.toMutableList().apply { add(to, removeAt(from)) }
+        }
+        fun saveOrder() {
+            if (sort == RoutineSort.CUSTOM && routines != saved && !saving) {
+                saving = true
+                val ids = routines.map { it.routine.id }
+                container.scope.launch { container.repo.reorderRoutines(ids) }
+            }
+        }
+        val onDrop by rememberUpdatedState(::saveOrder)
+        val reorder = rememberReorderableLazyListState(listState) { from, to -> move(from.index, to.index) }
+        val custom = sort == RoutineSort.CUSTOM
         LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 96.dp),
+            Modifier.fillMaxSize().padding(padding),
+            state = listState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            itemsIndexed(routines, key = { _, r -> r.id }) { index, r ->
-                val items = data.routineExercises.filter { it.routineId == r.id }.sortedBy { it.position }
-                val last = data.sessions.filter { it.finished && it.routineId == r.id }.maxOfOrNull { it.startTime }
-                val times = data.sessions.count { it.finished && it.routineId == r.id }
-                var menu by remember { mutableStateOf(false) }
-                Card(
-                    onClick = { nav.navigate(Routes.routine(r.id)) }, shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                            Text(r.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "${items.size} exercise${if (items.size == 1) "" else "s"} · " +
-                                    (last?.let { "done ${times}× · last ${TrainingLogic.relativeDay(Fmt.date(it), today)}" } ?: "not done yet"),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            items.take(8).forEach { item ->
-                                val ex = exercises[item.exerciseId]
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 1.dp)) {
-                                    ColorDot(bodyParts[ex?.bodyPartId]?.color?.toColor() ?: MaterialTheme.colorScheme.outline, 8)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(ex?.name ?: "?", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+            itemsIndexed(routines, key = { _, item -> item.routine.id }) { index, entry ->
+                val r = entry.routine
+                ReorderableItem(reorder, r.id, enabled = custom) { dragging ->
+                    RoutineListCard(
+                        data, entry, dragging, onEdit = { nav.navigate(Routes.routine(r.id)) },
+                        dragHandle = {
+                            if (custom && routines.size > 1) Box(
+                                Modifier.size(48.dp).draggableHandle(enabled = !saving, onDragStopped = { onDrop() }),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.DragHandle, "Drag ${r.name}") }
+                        },
+                    ) { close ->
+                        DropdownMenuItem(text = { Text("Start workout") }, leadingIcon = { Icon(Icons.Filled.PlayArrow, null) }, onClick = {
+                            close()
+                            val active = data.sessions.lastOrNull { !it.finished }
+                            if (active != null && data.sets.any { it.sessionId == active.id }) nav.navigate(Routes.START)
+                            else scope.launch {
+                                container.restTimer.cancel()
+                                container.repo.startSession(r.id)
+                                container.settings.update { it.copy(activeExerciseId = 0) }
+                                nav.navigate(Routes.WORKOUT)
                             }
-                            if (items.size > 8) Text("+${items.size - 8} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        })
+                        DropdownMenuItem(text = { Text("Statistics") }, leadingIcon = { Icon(Icons.Filled.Insights, null) }, onClick = { close(); nav.navigate(Routes.routineStats(r.id)) })
+                        DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { close(); nav.navigate(Routes.routine(r.id)) })
+                        if (custom && routines.size > 1) {
+                            DropdownMenuItem(text = { Text("Move up") }, enabled = !saving && index > 0, leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) }, onClick = { close(); move(index, index - 1); saveOrder() })
+                            DropdownMenuItem(text = { Text("Move down") }, enabled = !saving && index < routines.lastIndex, leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) }, onClick = { close(); move(index, index + 1); saveOrder() })
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box {
-                                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Routine options") }
-                                DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem(text = { Text("Start workout") }, leadingIcon = { Icon(Icons.Filled.PlayArrow, null) }, onClick = {
-                                        menu = false
-                                        val active = data.sessions.lastOrNull { !it.finished }
-                                        if (active != null && data.sets.any { it.sessionId == active.id }) nav.navigate(Routes.START)
-                                        else scope.launch {
-                                            container.restTimer.cancel()
-                                            container.repo.startSession(r.id)
-                                            container.settings.update { it.copy(activeExerciseId = 0) }
-                                            nav.navigate(Routes.WORKOUT)
-                                        }
-                                    })
-                                    DropdownMenuItem(text = { Text("Statistics") }, leadingIcon = { Icon(Icons.Filled.Insights, null) }, onClick = { menu = false; nav.navigate(Routes.routineStats(r.id)) })
-                                    DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; nav.navigate(Routes.routine(r.id)) })
-                                    DropdownMenuItem(text = { Text("Duplicate") }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) }, onClick = {
-                                        menu = false
-                                        scope.launch { container.repo.duplicateRoutine(r.id) }
-                                    })
-                                    DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { menu = false; deleting = r })
-                                }
-                            }
-                            IconButton(enabled = index > 0, onClick = {
-                                val ids = routines.map { it.id }.toMutableList()
-                                ids.add(index - 1, ids.removeAt(index))
-                                scope.launch { container.repo.reorderRoutines(ids) }
-                            }) { Icon(Icons.Filled.KeyboardArrowUp, "Move up") }
-                            IconButton(enabled = index < routines.lastIndex, onClick = {
-                                val ids = routines.map { it.id }.toMutableList()
-                                ids.add(index + 1, ids.removeAt(index))
-                                scope.launch { container.repo.reorderRoutines(ids) }
-                            }) { Icon(Icons.Filled.KeyboardArrowDown, "Move down") }
-                        }
+                        DropdownMenuItem(text = { Text("Duplicate") }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) }, onClick = { close(); scope.launch { container.repo.duplicateRoutine(r.id) } })
+                        DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { close(); deleting = r })
                     }
                 }
             }
@@ -196,6 +210,50 @@ fun RoutinesScreen(nav: NavController) {
             "Delete \"${r.name}\"?", "The routine is removed. Workouts you already logged with it stay in your history.", "Delete",
             onConfirm = { scope.launch { container.repo.deleteRoutine(r.id) } }, onDismiss = { deleting = null }, destructive = true,
         )
+    }
+}
+
+@Composable
+private fun RoutineListCard(
+    data: DataBundle, entry: RoutineListEntry, dragging: Boolean, onEdit: () -> Unit,
+    dragHandle: @Composable () -> Unit, options: @Composable (close: () -> Unit) -> Unit,
+) {
+    val (routine, last, times) = entry
+    val items = remember(data.routineExercises, routine.id) { data.routineExercises.filter { it.routineId == routine.id }.sortedBy { it.position } }
+    val exercises = remember(data.exercises) { data.exercises.associateBy { it.id } }
+    val bodyParts = remember(data.bodyParts) { data.bodyParts.associateBy { it.id } }
+    var menu by remember { mutableStateOf(false) }
+    Card(
+        onClick = onEdit, shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 8.dp)) {
+                Text(routine.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${Fmt.count(items.size, "exercise")} · " +
+                        (last?.let { "done ${times}× · last ${TrainingLogic.relativeDay(Fmt.date(it), LocalDate.now())}" } ?: "not done yet"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                items.take(8).forEach { item ->
+                    val ex = exercises[item.exerciseId]
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 1.dp)) {
+                        ColorDot(bodyParts[ex?.bodyPartId]?.color?.toColor() ?: MaterialTheme.colorScheme.outline, 8)
+                        Spacer(Modifier.width(8.dp))
+                        Text(ex?.name ?: "?", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (items.size > 8) Text("+${items.size - 8} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Routine options") }
+                    DropdownMenu(menu, { menu = false }) { options { menu = false } }
+                }
+                dragHandle()
+            }
+        }
     }
 }
 
