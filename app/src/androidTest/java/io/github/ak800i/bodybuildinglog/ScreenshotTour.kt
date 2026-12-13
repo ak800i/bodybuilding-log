@@ -457,6 +457,7 @@ class ScreenshotTour {
         compose.onNodeWithText("Search exercises").performTextReplacement("row")
         click("Rows technogym")
 
+        back()
         waitText("Add 1 exercise")
         shot("picker-selected-confirm-visible")
         click("Add 1 exercise")
