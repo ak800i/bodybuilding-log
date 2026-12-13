@@ -41,6 +41,7 @@ import io.github.ak800i.bodybuildinglog.data.ThemeMode
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
@@ -457,6 +458,10 @@ class ScreenshotTour {
         compose.onNodeWithText("Search exercises").performTextReplacement("row")
         click("Rows technogym")
 
+        shot("picker-selected-confirm-with-keyboard")
+        val actionBottom = compose.onNodeWithText("Add 1 exercise").fetchSemanticsNode().boundsInWindow.bottom
+        val screenHeight = app.resources.displayMetrics.heightPixels.toFloat()
+        assertTrue("The add action must remain above the open keyboard", actionBottom < screenHeight * 0.7f)
         back()
         waitText("Add 1 exercise")
         shot("picker-selected-confirm-visible")
