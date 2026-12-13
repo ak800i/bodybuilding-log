@@ -89,7 +89,7 @@ fun ExercisePickerDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Surface(Modifier.fillMaxSize().imePadding().navigationBarsPadding(), color = MaterialTheme.colorScheme.surface) {
             Scaffold(
                 topBar = {
                     TopAppBar(
@@ -104,13 +104,13 @@ fun ExercisePickerDialog(
                             Button(
                                 onClick = { onPicked(checked.toList()); onDismiss() },
                                 enabled = checked.isNotEmpty(),
-                                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
                             ) { Text(if (checked.isEmpty()) "Select exercises" else "Add ${checked.size} exercise" + if (checked.size == 1) "" else "s") }
                         }
                     }
                 },
             ) { padding ->
-                Column(Modifier.padding(padding).imePadding()) {
+                Column(Modifier.padding(padding)) {
                     OutlinedTextField(
                         query, { query = it },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
