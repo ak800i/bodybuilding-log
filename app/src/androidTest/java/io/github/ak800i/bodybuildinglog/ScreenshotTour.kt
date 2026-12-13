@@ -10,6 +10,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -30,6 +33,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.model.DefaultBodyParts
 import io.github.ak800i.bblog.core.model.Exercise
@@ -478,6 +484,48 @@ class ScreenshotTour {
                 it.routineId == routineId && it.exerciseId == exerciseId
             },
         )
+    }
+
+    @Test
+    fun l_keyboardOnlyOpensAfterTappingAnInput() {
+        TestData.loadFixture(app, ::quietSettings)
+        start("l")
+        click("Start workout")
+        click(LegacyFixture.PUSH)
+        waitText("Save set")
+        val fields = compose.onAllNodes(hasSetTextAction())
+        fields[0].performTouchInput { click() }
+        waitForKeyboard(true)
+        fields[0].performTextReplacement("81")
+        fields[1].performTextReplacement("9")
+        click("Save set")
+        click("Suggested", substring = true)
+        waitText("Next:", substring = true)
+        waitForKeyboard(false)
+        assertEquals(0, compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().size)
+
+        fields[1].performTouchInput { click() }
+        waitForKeyboard(true)
+        requireNotNull(scenario).moveToState(Lifecycle.State.CREATED)
+        requireNotNull(scenario).moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        waitForKeyboard(false)
+        assertEquals(0, compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().size)
+        fields[1].performTouchInput { click() }
+        waitForKeyboard(true)
+        fields[1].performTextReplacement("10")
+        back()
+        shot("keyboard-explicit-input-only")
+    }
+
+    private fun waitForKeyboard(visible: Boolean) {
+        compose.waitUntil(10_000) {
+            var shown = false
+            requireNotNull(scenario).onActivity {
+                shown = ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            }
+            shown == visible
+        }
     }
 
     // ------------------------------------------------------------------ helpers
