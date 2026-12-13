@@ -32,6 +32,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.model.DefaultBodyParts
+import io.github.ak800i.bblog.core.model.Exercise
 import io.github.ak800i.bblog.core.model.Routine
 import io.github.ak800i.bblog.core.model.Session
 import io.github.ak800i.bodybuildinglog.data.AppSettings
@@ -438,6 +439,39 @@ class ScreenshotTour {
         clickDesc("Sort routines")
         click("Custom")
         assertOrder("Bravo", "Alpha", "Charlie")
+    }
+
+    @Test
+    fun k_confirmFilteredExerciseSelectionInRoutineEditor() {
+        TestData.loadFixture(app, ::quietSettings)
+        runBlocking {
+            val back = app.container.repo.snapshot().bodyParts.first { it.name == "Back" }
+            app.container.repo.saveExercise(Exercise(0, "Rows technogym", back.id))
+        }
+        start("k")
+        waitText("Start workout")
+        click("Routines")
+        click(LegacyFixture.PUSH)
+        click("Add exercises")
+        waitText("Search exercises")
+        compose.onNodeWithText("Search exercises").performTextReplacement("row")
+        click("Rows technogym")
+
+        waitText("Add 1 exercise")
+        shot("picker-selected-confirm-visible")
+        click("Add 1 exercise")
+        waitText("Rows technogym")
+        click("Save")
+        waitText("Routines")
+        val saved = runBlocking { app.container.repo.snapshot() }
+        val routineId = saved.routines.first { it.name == LegacyFixture.PUSH }.id
+        val exerciseId = saved.exercises.first { it.name == "Rows technogym" }.id
+        assertEquals(
+            1,
+            saved.routineExercises.count {
+                it.routineId == routineId && it.exerciseId == exerciseId
+            },
+        )
     }
 
     // ------------------------------------------------------------------ helpers
