@@ -11,6 +11,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
@@ -573,7 +575,8 @@ class ScreenshotTour {
         scrollToKey(103L)
         clickDesc("Set #2 options: Press")
         click("Change exercise for this set")
-        click("Curl")
+        compose.onAllNodes(hasText("Curl") and hasAnyAncestor(isDialog()))[0].performClick()
+        compose.waitForIdle()
         compose.waitUntil(10_000) { snapshot().sets.first { it.id == 1L }.exerciseId == 102L }
         requireNotNull(scenario).recreate()
         waitText("Edit workout")
