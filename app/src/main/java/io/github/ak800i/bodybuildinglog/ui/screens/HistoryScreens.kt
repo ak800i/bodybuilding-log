@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -29,6 +30,9 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -414,6 +419,8 @@ fun SessionEditScreen(nav: NavController, sessionId: Long) {
     val settings = LocalSettings.current
     val data = rememberData()
     val scope = rememberUiScope()
+    val snackbar = remember { SnackbarHostState() }
+    var updating by remember { mutableStateOf(false) }
     val session = data?.sessions?.firstOrNull { it.id == sessionId }
     var loaded by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
@@ -433,7 +440,22 @@ fun SessionEditScreen(nav: NavController, sessionId: Long) {
     var editing by remember { mutableStateOf<LoggedSet?>(null) }
     var adding by remember { mutableStateOf<Long?>(null) }
     var addExercise by remember { mutableStateOf(false) }
+    var replacingExercise by remember { mutableStateOf<Long?>(null) }
+    var movingSet by remember { mutableStateOf<LoggedSet?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    fun editWorkout(block: suspend () -> Unit) {
+        if (updating) return
+        updating = true
+        scope.launch {
+            try {
+                block()
+            } catch (error: IllegalArgumentException) {
+                snackbar.showSnackbar(error.message ?: "Unable to edit this workout.")
+            } finally {
+                updating = false
+            }
+        }
+    }
     val valid = title.isNotBlank() && minutes.toLongOrNull() != null
     fun save() = scope.launch {
         val s = session ?: return@launch
@@ -443,9 +465,9 @@ fun SessionEditScreen(nav: NavController, sessionId: Long) {
         container.repo.moveSession(sessionId, start, title.trim(), duration, notes.trim())
         nav.popBackStack()
     }
-    Scaffold(topBar = {
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = {
         AppTopBar("Edit workout", onBack = { nav.popBackStack() }, actions = {
-            IconButton(onClick = { save() }, enabled = valid && loaded) { Icon(Icons.Filled.Check, "Save") }
+            IconButton(onClick = { save() }, enabled = valid && loaded && !updating) { Icon(Icons.Filled.Check, "Save") }
         })
     }) { padding ->
         if (data == null || session == null || !loaded) {
@@ -480,12 +502,56 @@ fun SessionEditScreen(nav: NavController, sessionId: Long) {
                     Text("Moving the date also moves the timestamps of all sets.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            items(exIds, key = { it }) { exId ->
+            item {
+                Text(
+                    "Use the exercise or set menus to replace or reorder. These changes save immediately; recorded values and timestamps are kept.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            itemsIndexed(exIds, key = { _, id -> id }) { exerciseIndex, exId ->
                 val ex = exercises[exId]
                 val type = ex?.type ?: ExerciseType.WEIGHT_REPS
                 val list = sets.filter { it.exerciseId == exId }.sortedBy { it.setNumber }
-                SectionCard(title = ex?.name ?: "Exercise") {
-                    list.forEach { s -> SetLine(s, type, unit, Modifier.clickable { editing = s }.padding(vertical = 8.dp)) }
+                var exerciseMenu by remember { mutableStateOf(false) }
+                fun moveExercise(delta: Int) {
+                    exerciseMenu = false
+                    val ids = exIds.toMutableList().apply { add(exerciseIndex + delta, removeAt(exerciseIndex)) }
+                    editWorkout { container.repo.reorderSessionExercises(sessionId, ids) }
+                }
+                SectionCard(
+                    modifier = Modifier.testTag("history-exercise:$exId"),
+                    title = ex?.name ?: "Exercise",
+                    action = {
+                        Box {
+                            IconButton(enabled = !updating, onClick = { exerciseMenu = true }) { Icon(Icons.Filled.MoreVert, "Exercise options: ${ex?.name ?: "Exercise"}") }
+                            DropdownMenu(exerciseMenu, { exerciseMenu = false }) {
+                                DropdownMenuItem(text = { Text("Replace exercise") }, leadingIcon = { Icon(Icons.Filled.SwapHoriz, null) }, onClick = { exerciseMenu = false; replacingExercise = exId })
+                                DropdownMenuItem(text = { Text("Move exercise up") }, enabled = exerciseIndex > 0, leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) }, onClick = { moveExercise(-1) })
+                                DropdownMenuItem(text = { Text("Move exercise down") }, enabled = exerciseIndex < exIds.lastIndex, leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) }, onClick = { moveExercise(1) })
+                            }
+                        }
+                    },
+                ) {
+                    list.forEachIndexed { setIndex, s ->
+                        var setMenu by remember(s.id) { mutableStateOf(false) }
+                        fun moveSet(delta: Int) {
+                            setMenu = false
+                            val ids = list.map { it.id }.toMutableList().apply { add(setIndex + delta, removeAt(setIndex)) }
+                            editWorkout { container.repo.reorderSets(sessionId, exId, ids) }
+                        }
+                        Row(Modifier.testTag("history-set:${s.id}"), verticalAlignment = Alignment.CenterVertically) {
+                            SetLine(s, type, unit, Modifier.weight(1f).clickable { editing = s }.padding(vertical = 8.dp))
+                            Box {
+                                IconButton(enabled = !updating, onClick = { setMenu = true }) { Icon(Icons.Filled.MoreVert, "Set #${s.setNumber} options: ${ex?.name ?: "Exercise"}") }
+                                DropdownMenu(setMenu, { setMenu = false }) {
+                                    DropdownMenuItem(text = { Text("Edit set") }, onClick = { setMenu = false; editing = s })
+                                    DropdownMenuItem(text = { Text("Change exercise for this set") }, onClick = { setMenu = false; movingSet = s })
+                                    DropdownMenuItem(text = { Text("Move set up") }, enabled = setIndex > 0, leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) }, onClick = { moveSet(-1) })
+                                    DropdownMenuItem(text = { Text("Move set down") }, enabled = setIndex < list.lastIndex, leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) }, onClick = { moveSet(1) })
+                                }
+                            }
+                        }
+                    }
                     HorizontalDivider()
                     TextButton(onClick = { adding = exId }) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Add set") }
                 }
@@ -496,6 +562,24 @@ fun SessionEditScreen(nav: NavController, sessionId: Long) {
                     TextButton(onClick = { confirmDelete = true }) { Text("Delete workout", color = MaterialTheme.colorScheme.error) }
                 }
             }
+        }
+    }
+    if (data != null) {
+        replacingExercise?.let { from ->
+            val used = data.sessionExercises.filter { it.sessionId == sessionId }.map { it.exerciseId } +
+                data.sets.filter { it.sessionId == sessionId }.map { it.exerciseId }
+            ExercisePickerDialog(
+                data, "Replace exercise", multi = false, exclude = used.toSet(),
+                onDismiss = { replacingExercise = null },
+                onPicked = { ids -> editWorkout { container.repo.replaceSessionExercise(sessionId, from, ids.first()) } },
+            )
+        }
+        movingSet?.let { set ->
+            ExercisePickerDialog(
+                data, "Change set exercise", multi = false, exclude = setOf(set.exerciseId),
+                onDismiss = { movingSet = null },
+                onPicked = { ids -> editWorkout { container.repo.moveSetToExercise(set.id, ids.first()) } },
+            )
         }
     }
     if (pickDate) DateTimePickerDialog(start, { start = it }, { pickDate = false })

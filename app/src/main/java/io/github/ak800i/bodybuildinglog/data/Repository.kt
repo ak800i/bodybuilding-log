@@ -180,22 +180,29 @@ class Repository(private val db: AppDatabase, scope: CoroutineScope, private val
     }
 
     suspend fun reorderSessionExercises(sessionId: Long, orderedExerciseIds: List<Long>) = db.withTransaction {
-        val all = dao.sessionExercisesOf(sessionId).associateBy { it.exerciseId }
-        dao.updateSessionExercises(orderedExerciseIds.mapIndexedNotNull { i, id -> all[id]?.copy(position = i) })
+        val existing = dao.sessionExercisesOf(sessionId).map { it.exerciseId }
+        val logged = dao.allSets().filter { it.sessionId == sessionId }.map { it.exerciseId }
+        require(orderedExerciseIds.size == orderedExerciseIds.distinct().size &&
+            orderedExerciseIds.toSet() == (existing + logged).toSet()) { "The exercise list changed. Reopen the workout and try again." }
+        addSessionExercises(sessionId, orderedExerciseIds)
+        val positions = orderedExerciseIds.withIndex().associate { it.value to it.index }
+        dao.updateSessionExercises(dao.sessionExercisesOf(sessionId).map { it.copy(position = positions.getValue(it.exerciseId)) })
     }
 
     suspend fun setSessionSuperset(sessionId: Long, exerciseIds: Set<Long>, group: Long) = db.withTransaction {
         dao.updateSessionExercises(dao.sessionExercisesOf(sessionId).filter { it.exerciseId in exerciseIds }.map { it.copy(supersetGroup = group) })
     }
 
-    /** Replaces an exercise in the running session; sets already logged move to the new exercise. */
+    /** Replaces an exercise in this session without changing its sets' values or timestamps. */
     suspend fun replaceSessionExercise(sessionId: Long, from: Long, to: Long) = db.withTransaction {
+        if (from == to) return@withTransaction
         val list = dao.sessionExercisesOf(sessionId)
-        if (list.any { it.exerciseId == to }) {
-            removeSessionExercise(sessionId, from)
-            return@withTransaction
-        }
-        dao.updateSessionExercises(list.filter { it.exerciseId == from }.map { it.copy(exerciseId = to) })
+        val sets = dao.setsOfIn(sessionId, from)
+        require(list.any { it.exerciseId == from } || sets.isNotEmpty()) { "The exercise is no longer in this workout." }
+        require(dao.allExercises().any { it.id == to }) { "The replacement exercise no longer exists." }
+        require(list.none { it.exerciseId == to } && dao.setsOfIn(sessionId, to).isEmpty()) { "That exercise is already in this workout. Move individual sets instead." }
+        addSessionExercises(sessionId, listOf(from), sets.firstOrNull()?.supersetGroup ?: 0)
+        dao.updateSessionExercises(dao.sessionExercisesOf(sessionId).filter { it.exerciseId == from }.map { it.copy(exerciseId = to) })
         dao.moveSetsIn(sessionId, from, to)
     }
 
@@ -221,6 +228,27 @@ class Repository(private val db: AppDatabase, scope: CoroutineScope, private val
     }
 
     suspend fun updateSet(set: LoggedSet) = dao.updateSet(set.toEntity())
+
+    suspend fun reorderSets(sessionId: Long, exerciseId: Long, orderedSetIds: List<Long>) = db.withTransaction {
+        val sets = dao.setsOfIn(sessionId, exerciseId).associateBy { it.id }
+        require(orderedSetIds.size == sets.size && orderedSetIds.toSet() == sets.keys) {
+            "The set list changed. Reopen the workout and try again."
+        }
+        orderedSetIds.forEachIndexed { index, id -> dao.updateSet(sets.getValue(id).copy(setNumber = index + 1)) }
+    }
+
+    suspend fun moveSetToExercise(setId: Long, exerciseId: Long) = db.withTransaction {
+        val set = requireNotNull(dao.set(setId)) { "The set no longer exists." }
+        if (set.exerciseId == exerciseId) return@withTransaction
+        require(dao.allExercises().any { it.id == exerciseId }) { "The replacement exercise no longer exists." }
+        addSessionExercises(set.sessionId, listOf(exerciseId))
+        val target = dao.sessionExercisesOf(set.sessionId).first { it.exerciseId == exerciseId }
+        val number = (dao.setsOfIn(set.sessionId, exerciseId).maxOfOrNull { it.setNumber } ?: 0) + 1
+        dao.updateSet(set.copy(exerciseId = exerciseId, setNumber = number, supersetGroup = target.supersetGroup))
+        dao.setsOfIn(set.sessionId, set.exerciseId).forEachIndexed { index, remaining ->
+            dao.updateSet(remaining.copy(setNumber = index + 1))
+        }
+    }
 
     suspend fun setRest(setId: Long, seconds: Int) = dao.setRest(setId, seconds)
 

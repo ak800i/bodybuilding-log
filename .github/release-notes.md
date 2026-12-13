@@ -10,6 +10,8 @@ Updates install over the previous version and keep your data. Every release is s
 In the original app, tap **Export → Backup for later restoration** and choose a folder; this writes `bbworkoutlog.db`. **Export to CSV** works too. Then open **Import / Export → Import file** in this app and pick the file. You'll see a preview before anything is written, and you can merge it with existing data or replace it.
 
 ### Highlights
+- The workout keyboard no longer reopens after choosing a rest duration or returning to the app; tap an input to type.
+- In **History → workout → Edit**, exercise and set menus let you replace exercises, reorder exercise groups and sets, or move a single set to another exercise without losing recorded values.
 - The **Add exercises** picker now keeps its selected-exercise button above the keyboard and system navigation area.
 - In **Routines**, drag the handle to change your **Custom** order, or tap the sort button for **Last used**. **Start workout** follows the same order. Switching modes keeps your custom arrangement.
 - Log workouts the same way as before: routines, supersets, rest timer with notification, history, records, measurements.

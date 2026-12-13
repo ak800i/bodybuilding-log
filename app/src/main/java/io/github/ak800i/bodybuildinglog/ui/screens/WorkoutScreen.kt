@@ -67,12 +67,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.model.ExerciseType
@@ -138,6 +142,13 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
     val container = LocalContainer.current
     val settings = LocalSettings.current
     val scope = rememberUiScope()
+    val focus = LocalFocusManager.current
+    val window = LocalWindowInfo.current
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { focus.clearFocus(force = true) }
+    LaunchedEffect(window.isWindowFocused) {
+        // A sheet or another window must not restore the previous field's keyboard on return.
+        if (!window.isWindowFocused) focus.clearFocus(force = true)
+    }
     val snackbar = remember { SnackbarHostState() }
     val unit = settings.weightUnit
 
@@ -154,6 +165,7 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
     val current: SessionExercise? = items.firstOrNull { it.exerciseId == currentId }
         ?: items.firstOrNull { se -> (setCounts[se.exerciseId] ?: 0) == 0 } ?: items.firstOrNull()
     fun select(id: Long) {
+        focus.clearFocus(force = true)
         currentId = id
         scope.launch { container.settings.update { it.copy(activeExerciseId = id) } }
     }
@@ -638,6 +650,7 @@ private fun SaveBar(
     val container = LocalContainer.current
     val settings = LocalSettings.current
     val scope = rememberUiScope()
+    val focus = LocalFocusManager.current
     val exId = current.exerciseId
     val type = data.exercises.firstOrNull { it.id == exId }?.type ?: ExerciseType.WEIGHT_REPS
     val draft = WorkoutDraft.forExercise(exId)
@@ -653,6 +666,7 @@ private fun SaveBar(
 
     fun save(finishExercise: Boolean) {
         if (!valid || saving) return
+        focus.clearFocus(force = true)
         saving = true
         scope.launch {
             try {

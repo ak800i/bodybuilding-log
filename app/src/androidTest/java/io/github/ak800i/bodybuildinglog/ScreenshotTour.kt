@@ -41,6 +41,8 @@ import io.github.ak800i.bblog.core.model.DefaultBodyParts
 import io.github.ak800i.bblog.core.model.Exercise
 import io.github.ak800i.bblog.core.model.Routine
 import io.github.ak800i.bblog.core.model.Session
+import io.github.ak800i.bblog.core.model.SessionExercise
+import io.github.ak800i.bblog.core.model.LoggedSet
 import io.github.ak800i.bodybuildinglog.data.AppSettings
 import io.github.ak800i.bodybuildinglog.data.SettingsStore
 import io.github.ak800i.bodybuildinglog.data.ThemeMode
@@ -526,6 +528,65 @@ class ScreenshotTour {
             }
             shown == visible
         }
+    }
+
+    @Test
+    fun m_reorderAndReplaceHistoricalExercisesAndSets() {
+        TestData.awaitFirstLaunchSeeding(app)
+        val now = System.currentTimeMillis()
+        val original = DataBundle(
+            bodyParts = DefaultBodyParts.all,
+            exercises = listOf(Exercise(101, "Row", 2), Exercise(102, "Curl", 3), Exercise(103, "Press", 1)),
+            sessions = listOf(Session(1, title = "History editing", startTime = now, durationSeconds = 3600)),
+            sessionExercises = listOf(SessionExercise(1, 1, 101, 0), SessionExercise(2, 1, 102, 1)),
+            sets = listOf(
+                LoggedSet(1, 1, 101, 1, 40.0, 10, restSeconds = 90, timestamp = now + 1000, notes = "Keep this note"),
+                LoggedSet(2, 1, 101, 2, 50.0, 8, timestamp = now + 2000),
+                LoggedSet(3, 1, 102, 1, 20.0, 12, timestamp = now + 3000),
+            ),
+        )
+        runBlocking {
+            app.container.repo.replaceAll(original)
+            app.container.settings.update { quietSettings(AppSettings(seeded = true)) }
+        }
+        fun snapshot() = runBlocking { app.container.repo.snapshot() }
+        start("m")
+        tab("History")
+        click("History editing")
+        clickDesc("Edit")
+        scrollToKey(101L)
+        clickDesc("Set #1 options: Row")
+        click("Move set down")
+        compose.waitUntil(10_000) { snapshot().sets.first { it.id == 1L }.setNumber == 2 }
+        compose.waitUntil(10_000) {
+            compose.onNodeWithTag("history-set:2").fetchSemanticsNode().boundsInRoot.top <
+                compose.onNodeWithTag("history-set:1").fetchSemanticsNode().boundsInRoot.top
+        }
+        clickDesc("Exercise options: Row")
+        click("Move exercise down")
+        compose.waitUntil(10_000) { snapshot().sessionExercises.map { it.exerciseId } == listOf(102L, 101L) }
+        scrollToKey(101L)
+        clickDesc("Exercise options: Row")
+        click("Replace exercise")
+        click("Press")
+        compose.waitUntil(10_000) { snapshot().sets.first { it.id == 1L }.exerciseId == 103L }
+        scrollToKey(103L)
+        clickDesc("Set #2 options: Press")
+        click("Change exercise for this set")
+        click("Curl")
+        compose.waitUntil(10_000) { snapshot().sets.first { it.id == 1L }.exerciseId == 102L }
+        requireNotNull(scenario).recreate()
+        waitText("Edit workout")
+        scrollToKey(102L)
+        shot("history-reordered-replaced")
+        val saved = snapshot()
+        assertEquals(listOf(102L, 103L), saved.sessionExercises.map { it.exerciseId })
+        assertEquals(original.sets[0].copy(exerciseId = 102, setNumber = 2), saved.sets.first { it.id == 1L })
+        assertEquals(original.sets[1].copy(exerciseId = 103, setNumber = 1), saved.sets.first { it.id == 2L })
+        assertEquals(original.sets[2], saved.sets.first { it.id == 3L })
+        assertEquals(original.sessions, saved.sessions)
+        clickDesc("Save")
+        waitText("Training time")
     }
 
     // ------------------------------------------------------------------ helpers

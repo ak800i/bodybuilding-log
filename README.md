@@ -53,6 +53,8 @@ that source. New releases install over old ones and keep your data.
 - Keep screen on, and show over the lock screen.
 - Finish summary: time, weight moved, weight per minute, all-time and past-year records. Share it or save the workout as a routine.
 - History as a list and a calendar. Edit date, time, title or any set; delete workouts.
+- In **History → workout → Edit**, use an exercise's menu to **Replace exercise** or move it up/down. A set's menu can move it up/down or **Change exercise for this set**. These edits save immediately and retain logged values, notes and timestamps; routine templates and other workouts are unchanged.
+- The workout keyboard opens when you tap an input, not when you return from choosing a rest duration or switch back to the app.
 - Measurements: weight, body fat, shoulders, chest, waist, hips and neck, plus left/right biceps, forearms, thighs and calves.
 - Settings: 1RM formula (O'Conner, Brzycki, Lander), exclude warm-ups from statistics, rest presets, sounds, and how many recent workouts to show.
 - CSV export in the original's layout, and full backup and restore.
