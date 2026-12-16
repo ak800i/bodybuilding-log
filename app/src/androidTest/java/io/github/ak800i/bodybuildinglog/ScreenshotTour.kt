@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.model.DefaultBodyParts
 import io.github.ak800i.bblog.core.model.Exercise
+import io.github.ak800i.bblog.core.model.ExerciseType
 import io.github.ak800i.bblog.core.model.Routine
 import io.github.ak800i.bblog.core.model.Session
 import io.github.ak800i.bblog.core.model.SessionExercise
@@ -629,9 +630,44 @@ class ScreenshotTour {
         compose.onNodeWithText("First previous").assertDoesNotExist()
         click("Second current")
         waitText("Set #2 · Row")
+        assertWeightAboveReps("Weight", inDialog = true)
+        shot("edit-weight-reps")
+    }
+
+    @Test
+    fun o_addedWeightAboveRepsWhenLoggingAndEditing() {
+        TestData.awaitFirstLaunchSeeding(app)
+        val now = System.currentTimeMillis()
+        val data = DataBundle(
+            bodyParts = DefaultBodyParts.all,
+            exercises = listOf(Exercise(1, "Pull-up", 2, ExerciseType.REPS_ONLY)),
+            sessions = listOf(Session(1, title = "Current", startTime = now, finished = false)),
+            sessionExercises = listOf(SessionExercise(1, 1, 1, 0)),
+            sets = listOf(LoggedSet(1, 1, 1, 1, -10.0, 8, timestamp = now, notes = "Assisted set")),
+        )
+        runBlocking {
+            app.container.repo.replaceAll(data)
+            app.container.settings.update { quietSettings(AppSettings(seeded = true)) }
+        }
+        start("o")
+        click("Continue")
+        waitText("Save set")
+        assertWeightAboveReps("Added weight (negative = assisted)")
+        scrollToKey("done")
+        click("Assisted set")
+        waitText("Set #1 · Pull-up")
+        assertWeightAboveReps("Added weight", inDialog = true)
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private fun assertWeightAboveReps(weightLabel: String, inDialog: Boolean = false) {
+        fun top(label: String): Float {
+            val matcher = if (inDialog) hasText(label) and hasAnyAncestor(isDialog()) else hasText(label)
+            return compose.onNode(matcher).fetchSemanticsNode().boundsInRoot.top
+        }
+        assertTrue("$weightLabel must appear above Reps", top(weightLabel) < top("Reps"))
+    }
 
     private fun exists(text: String, substring: Boolean) =
         compose.onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty()

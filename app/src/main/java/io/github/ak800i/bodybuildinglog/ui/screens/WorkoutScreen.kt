@@ -521,36 +521,30 @@ private fun ExercisePane(
         }
         item(key = "input") {
             SectionCard {
-                when (type) {
-                    ExerciseType.WEIGHT_REPS -> {
-                        NumberStepper("Weight", draft.weight, { draft.weight = it }, { s ->
-                            draft.weight = Fmt.plain(((parseNumber(draft.weight) ?: 0.0) + s * settings.weightStep))
-                        }, suffix = unit.label)
-                        Spacer(Modifier.height(10.dp))
-                        NumberStepper("Reps", draft.reps, { draft.reps = it.filter(Char::isDigit) }, { s ->
-                            draft.reps = ((draft.reps.toIntOrNull() ?: 0) + s).coerceAtLeast(0).toString()
-                        }, decimal = false)
-                    }
-                    ExerciseType.REPS_ONLY -> {
-                        NumberStepper("Reps", draft.reps, { draft.reps = it.filter(Char::isDigit) }, { s ->
-                            draft.reps = ((draft.reps.toIntOrNull() ?: 0) + s).coerceAtLeast(0).toString()
-                        }, decimal = false)
-                        Spacer(Modifier.height(10.dp))
-                        NumberStepper("Added weight (negative = assisted)", draft.weight, { draft.weight = it }, { s ->
-                            draft.weight = Fmt.plain(((parseNumber(draft.weight) ?: 0.0) + s * settings.weightStep))
-                        }, suffix = unit.label, style = MaterialTheme.typography.titleLarge)
-                    }
-                    ExerciseType.TIME -> {
-                        NumberStepper("Duration (m:ss)", draft.duration, { draft.duration = it }, { s ->
-                            draft.duration = Fmt.clock(((parseDuration(draft.duration) ?: 0) + s * 5).coerceAtLeast(0).toLong())
-                        }, decimal = false)
-                        Spacer(Modifier.height(8.dp))
-                        Stopwatch({ draft.duration = Fmt.clock(it.toLong()) }, Modifier.align(Alignment.CenterHorizontally))
-                        Spacer(Modifier.height(10.dp))
-                        NumberStepper("Added weight", draft.weight, { draft.weight = it }, { s ->
-                            draft.weight = Fmt.plain(((parseNumber(draft.weight) ?: 0.0) + s * settings.weightStep))
-                        }, suffix = unit.label, style = MaterialTheme.typography.titleLarge)
-                    }
+                if (type == ExerciseType.TIME) {
+                    NumberStepper("Duration (m:ss)", draft.duration, { draft.duration = it }, { s ->
+                        draft.duration = Fmt.clock(((parseDuration(draft.duration) ?: 0) + s * 5).coerceAtLeast(0).toLong())
+                    }, decimal = false)
+                    Spacer(Modifier.height(8.dp))
+                    Stopwatch({ draft.duration = Fmt.clock(it.toLong()) }, Modifier.align(Alignment.CenterHorizontally))
+                    Spacer(Modifier.height(10.dp))
+                }
+                val weightLabel = when (type) {
+                    ExerciseType.WEIGHT_REPS -> "Weight"
+                    ExerciseType.REPS_ONLY -> "Added weight (negative = assisted)"
+                    ExerciseType.TIME -> "Added weight"
+                }
+                NumberStepper(
+                    weightLabel, draft.weight, { draft.weight = it },
+                    { s -> draft.weight = Fmt.plain((parseNumber(draft.weight) ?: 0.0) + s * settings.weightStep) },
+                    suffix = unit.label,
+                    style = if (type == ExerciseType.WEIGHT_REPS) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                )
+                if (type != ExerciseType.TIME) {
+                    Spacer(Modifier.height(10.dp))
+                    NumberStepper("Reps", draft.reps, { draft.reps = it.filter(Char::isDigit) }, { s ->
+                        draft.reps = ((draft.reps.toIntOrNull() ?: 0) + s).coerceAtLeast(0).toString()
+                    }, decimal = false)
                 }
                 if (type == ExerciseType.WEIGHT_REPS) {
                     val w = parseNumber(draft.weight)

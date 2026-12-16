@@ -88,16 +88,17 @@ fun SetEditDialog(
                     NumberStepper("Duration (m:ss)", duration, { duration = it }, { step ->
                         duration = Fmt.clock(((parseDuration(duration) ?: 0) + step * 5).coerceAtLeast(0).toLong())
                     }, decimal = false, style = MaterialTheme.typography.titleLarge)
-                } else {
-                    NumberStepper("Reps", reps, { reps = it.filter(Char::isDigit) }, { step ->
-                        reps = ((reps.toIntOrNull() ?: 0) + step).coerceAtLeast(0).toString()
-                    }, decimal = false, style = MaterialTheme.typography.titleLarge)
                 }
                 NumberStepper(
                     if (type == ExerciseType.WEIGHT_REPS) "Weight" else "Added weight", weight, { weight = it },
                     { step -> weight = Fmt.plain((parseNumber(weight) ?: 0.0) + step * weightStep) },
                     suffix = unit.label, style = MaterialTheme.typography.titleLarge,
                 )
+                if (type != ExerciseType.TIME) {
+                    NumberStepper("Reps", reps, { reps = it.filter(Char::isDigit) }, { step ->
+                        reps = ((reps.toIntOrNull() ?: 0) + step).coerceAtLeast(0).toString()
+                    }, decimal = false, style = MaterialTheme.typography.titleLarge)
+                }
                 OutlinedTextField(
                     rest, { rest = it.filter(Char::isDigit) }, label = { Text("Rest after set (seconds)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),

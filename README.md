@@ -41,7 +41,7 @@ that source. New releases install over old ones and keep your data.
   - "reuse rest from last workout".
 - Workout screen:
   - `2/5 #3 Exercise` titles;
-  - weight and reps are pre-filled from your last session;
+  - weight and reps are pre-filled from your last session. **Weight** (or **Added weight**) appears above **Reps**, including in the set editor in History;
   - best 1RM and exercise history ("Heaviest only" and "Same routine" filters). **This workout** and each **History** card show the last set first;
   - difficulty 1–5 (none = warm-up) and per-set notes;
   - Save set, Save & next, and superset rotation;

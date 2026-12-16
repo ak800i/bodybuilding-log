@@ -10,6 +10,7 @@ Updates install over the previous version and keep your data. Every release is s
 In the original app, tap **Export → Backup for later restoration** and choose a folder; this writes `bbworkoutlog.db`. **Export to CSV** works too. Then open **Import / Export → Import file** in this app and pick the file. You'll see a preview before anything is written, and you can merge it with existing data or replace it.
 
 ### Highlights
+- **Weight** or **Added weight** now appears above **Reps** when logging a set or editing it in a workout or in History.
 - On the workout screen, **This workout** and each **History** card show sets from last to first, keeping their original numbers.
 - The workout keyboard no longer reopens after choosing a rest duration or returning to the app; tap an input to type.
 - In **History → workout → Edit**, exercise and set menus let you replace exercises, reorder exercise groups and sets, or move a single set to another exercise without losing recorded values.
