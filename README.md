@@ -42,7 +42,7 @@ that source. New releases install over old ones and keep your data.
 - Workout screen:
   - `2/5 #3 Exercise` titles;
   - weight and reps are pre-filled from your last session;
-  - best 1RM, with the full exercise history below it ("Heaviest only" and "Same routine" filters);
+  - best 1RM and exercise history ("Heaviest only" and "Same routine" filters). **This workout** and each **History** card show the last set first;
   - difficulty 1–5 (none = warm-up) and per-set notes;
   - Save set, Save & next, and superset rotation;
   - replace an exercise, delete the last set, workout overview, and a %-of-1RM and plate calculator.

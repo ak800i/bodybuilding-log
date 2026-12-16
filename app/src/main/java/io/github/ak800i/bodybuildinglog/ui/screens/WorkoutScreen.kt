@@ -579,7 +579,7 @@ private fun ExercisePane(
         if (done.isNotEmpty()) {
             item(key = "done") {
                 SectionCard(title = "This workout", subtitle = "Tap a set to edit or delete it", contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 16.dp, bottom = 8.dp)) {
-                    done.forEach { s -> SetLine(s, type, unit, Modifier.clickable { onEdit(s) }.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    done.asReversed().forEach { s -> SetLine(s, type, unit, Modifier.clickable { onEdit(s) }.padding(horizontal = 16.dp, vertical = 8.dp)) }
                 }
             }
         }
@@ -607,7 +607,7 @@ private fun ExercisePane(
                 )
                 Text(s.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
                 Spacer(Modifier.height(4.dp))
-                sets.forEach { SetLine(it, type, unit, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                sets.asReversed().forEach { SetLine(it, type, unit, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             }
         }
     }

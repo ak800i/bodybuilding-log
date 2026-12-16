@@ -592,6 +592,45 @@ class ScreenshotTour {
         waitText("Training time")
     }
 
+    @Test
+    fun n_latestSetFirstWithinEachWorkout() {
+        TestData.awaitFirstLaunchSeeding(app)
+        val now = System.currentTimeMillis()
+        val data = DataBundle(
+            bodyParts = DefaultBodyParts.all,
+            exercises = listOf(Exercise(1, "Row", 2)),
+            sessions = listOf(
+                Session(1, title = "Previous", startTime = now - 86400000, durationSeconds = 600),
+                Session(2, title = "Current", startTime = now, finished = false),
+            ),
+            sessionExercises = listOf(SessionExercise(1, 1, 1, 0), SessionExercise(2, 2, 1, 0)),
+            sets = listOf(
+                LoggedSet(1, 1, 1, 1, 24.0, 12, timestamp = now - 86400000, notes = "First previous"),
+                LoggedSet(2, 1, 1, 2, 30.0, 8, timestamp = now - 86300000, notes = "Second previous"),
+                LoggedSet(3, 1, 1, 3, 30.0, 6, timestamp = now - 86200000, notes = "Third previous"),
+                LoggedSet(4, 2, 1, 1, 24.0, 12, timestamp = now, notes = "First current"),
+                LoggedSet(5, 2, 1, 2, 30.0, 8, timestamp = now + 1000, notes = "Second current"),
+            ),
+        )
+        runBlocking {
+            app.container.repo.replaceAll(data)
+            app.container.settings.update { quietSettings(AppSettings(seeded = true)) }
+        }
+        start("n")
+        click("Continue")
+        waitText("Save set")
+        scrollToKey("done")
+        fun top(note: String) = compose.onNodeWithText(note).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top("Second current") < top("First current"))
+        assertTrue(top("Third previous") < top("Second previous"))
+        assertTrue(top("Second previous") < top("First previous"))
+        click("Heaviest only")
+        assertTrue(top("Third previous") < top("Second previous"))
+        compose.onNodeWithText("First previous").assertDoesNotExist()
+        click("Second current")
+        waitText("Set #2 · Row")
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private fun exists(text: String, substring: Boolean) =
