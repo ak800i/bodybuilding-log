@@ -10,12 +10,12 @@ plugins {
 
 android {
     namespace = "io.github.ak800i.bodybuildinglog"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.ak800i.bodybuildinglog"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 1
         versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -29,6 +29,15 @@ android {
             keyAlias = "bodybuilding-log"
             keyPassword = "bodybuilding-log"
         }
+        // Private Google Play upload key; only set in the Play release job and never committed.
+        System.getenv("PLAY_UPLOAD_KEYSTORE")?.let { path ->
+            create("playUpload") {
+                storeFile = file(path)
+                storePassword = System.getenv("PLAY_UPLOAD_STORE_PASSWORD")
+                keyAlias = System.getenv("PLAY_UPLOAD_KEY_ALIAS") ?: "upload"
+                keyPassword = System.getenv("PLAY_UPLOAD_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -36,7 +45,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("playUpload") ?: signingConfigs.getByName("release")
         }
     }
 
