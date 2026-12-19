@@ -57,11 +57,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -279,15 +282,34 @@ fun NumberStepper(
     suffix: String? = null,
     style: TextStyle = MaterialTheme.typography.headlineMedium,
 ) {
+    var field by remember { mutableStateOf(TextFieldValue(text)) }
+    val value = if (field.text == text) field else TextFieldValue(text, TextRange(text.length))
+    // Tapping into the field selects the whole number so typing replaces it.
+    // The tap's own cursor placement arrives right after focus and must not undo that.
+    var keepSelectAll by remember { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(onClick = { onStep(-1) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Remove, "Decrease $label") }
             OutlinedTextField(
-                value = text,
-                onValueChange = { v -> onText(v.replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' || it == ':' }) },
-                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                value = value,
+                onValueChange = { v ->
+                    if (keepSelectAll && v.text == value.text && v.selection.collapsed) {
+                        keepSelectAll = false
+                        return@OutlinedTextField
+                    }
+                    keepSelectAll = false
+                    val cleaned = v.text.replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' || it == ':' }
+                    field = if (cleaned == v.text) v else TextFieldValue(cleaned, TextRange(cleaned.length))
+                    if (cleaned != text) onText(cleaned)
+                },
+                modifier = Modifier.weight(1f).padding(horizontal = 6.dp).onFocusChanged { f ->
+                    if (f.isFocused && !keepSelectAll && value.selection != TextRange(0, text.length)) {
+                        field = TextFieldValue(text, TextRange(0, text.length))
+                        keepSelectAll = true
+                    } else if (!f.isFocused) keepSelectAll = false
+                },
                 textStyle = style.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold),
                 singleLine = true,
                 suffix = suffix?.let { { Text(it, style = MaterialTheme.typography.labelMedium) } },

@@ -99,7 +99,7 @@ class RestTimerService : LifecycleService() {
 
         fun notifyDone(context: Context, nextLabel: String) {
             val n = NotificationCompat.Builder(context, CHANNEL_DONE)
-                .setSmallIcon(R.drawable.ic_stat_timer)
+                .setSmallIcon(R.drawable.ic_stat_alert)
                 .setContentTitle(context.getString(R.string.rest_over))
                 .setContentText(nextLabel)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)

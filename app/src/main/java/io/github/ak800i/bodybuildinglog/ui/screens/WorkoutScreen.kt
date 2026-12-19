@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -473,9 +474,19 @@ private fun ExercisePane(
             }
     }
     val today = LocalDate.now()
+    val listState = rememberLazyListState()
+    var shownId by rememberSaveable { mutableLongStateOf(exId) }
+    LaunchedEffect(exId) {
+        // Moving to another exercise (e.g. "Save & next") brings its title back into view.
+        if (shownId != exId) {
+            shownId = exId
+            listState.animateScrollToItem(0)
+        }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
