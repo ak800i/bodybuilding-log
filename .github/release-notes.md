@@ -12,6 +12,7 @@ In the original app, tap **Export → Backup for later restoration** and choose 
 ### Highlights
 - Tapping the weight, reps or another number field selects the whole number, so you can type the new value directly. Tap again to place the cursor.
 - **Save & next** scrolls back to the top so you can see the next exercise's name.
+- On the last exercise of a routine, the button now says **Save & finish** and finishes the workout in one tap. If some exercises have no sets yet, it lists them and lets you go to them, finish anyway, or keep going. It no longer jumps back to skipped exercises without telling you.
 - The **Rest is over** notification now shows an exclamation mark instead of a stopwatch.
 - **Weight** or **Added weight** now appears above **Reps** when logging a set or editing it in a workout or in History.
 - On the workout screen, **This workout** and each **History** card show sets from last to first, keeping their original numbers.

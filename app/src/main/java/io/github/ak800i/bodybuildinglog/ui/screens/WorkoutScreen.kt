@@ -179,7 +179,7 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
     var menu by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    var allDone by remember { mutableStateOf(false) }
+    var lastDone by remember { mutableStateOf<List<Long>?>(null) }
     var editing by remember { mutableStateOf<LoggedSet?>(null) }
     var removing by remember { mutableStateOf<Long?>(null) }
     var restRequest by remember { mutableStateOf<RestRequest?>(null) }
@@ -255,7 +255,8 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
                         }
                         SaveBar(
                             nav = nav, data = data, session = session, current = current, items = items, sessionSets = sessionSets,
-                            routineItems = routineItems, onSelect = ::select, onRest = { restRequest = it }, onAllDone = { allDone = true },
+                            routineItems = routineItems, onSelect = ::select, onRest = { restRequest = it },
+                            onLastDone = { skipped -> if (session.routineId != null && skipped.isEmpty()) finish() else lastDone = skipped },
                         )
                     }
                 }
@@ -375,19 +376,35 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
             onDismiss = { confirmDiscard = false }, destructive = true,
         )
     }
-    if (allDone) {
-        AlertDialog(
-            onDismissRequest = { allDone = false },
-            title = { Text("That was the last exercise") },
-            text = { Text("Finish the workout, or add another exercise?") },
-            confirmButton = { TextButton(onClick = { allDone = false; finish() }) { Text("Finish workout") } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { allDone = false; showPicker = true }) { Text("Add exercise") }
-                    TextButton(onClick = { allDone = false }) { Text("Not yet") }
-                }
-            },
-        )
+    lastDone?.let { skipped ->
+        if (skipped.isEmpty()) {
+            AlertDialog(
+                onDismissRequest = { lastDone = null },
+                title = { Text("That was the last exercise") },
+                text = { Text("Finish the workout, or add another exercise?") },
+                confirmButton = { TextButton(onClick = { lastDone = null; finish() }) { Text("Finish workout") } },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { lastDone = null; showPicker = true }) { Text("Add exercise") }
+                        TextButton(onClick = { lastDone = null }) { Text("Not yet") }
+                    }
+                },
+            )
+        } else {
+            val names = skipped.mapNotNull { exercises[it]?.name }
+            AlertDialog(
+                onDismissRequest = { lastDone = null },
+                title = { Text("Finish workout?") },
+                text = { Text("${if (names.size == 1) "This exercise has" else "These exercises have"} no sets yet: ${names.joinToString(", ")}.") },
+                confirmButton = { TextButton(onClick = { lastDone = null; finish() }) { Text("Finish anyway") } },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { lastDone = null }) { Text("Not yet") }
+                        TextButton(onClick = { lastDone = null; select(skipped.first()) }) { Text("Go to skipped") }
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -650,7 +667,7 @@ private fun SaveBar(
     routineItems: List<io.github.ak800i.bblog.core.model.RoutineExercise>,
     onSelect: (Long) -> Unit,
     onRest: (RestRequest) -> Unit,
-    onAllDone: () -> Unit,
+    onLastDone: (skipped: List<Long>) -> Unit,
 ) {
     val container = LocalContainer.current
     val settings = LocalSettings.current
@@ -667,6 +684,9 @@ private fun SaveBar(
         ExerciseType.TIME -> duration != null && duration > 0
     }
     val group = items.filter { current.supersetGroup != 0L && it.supersetGroup == current.supersetGroup }.takeIf { it.size > 1 }
+    val members = group?.map { it.exerciseId }?.toSet() ?: setOf(exId)
+    val lastPos = items.filter { it.exerciseId in members }.maxOf { it.position }
+    val following = items.firstOrNull { it.position > lastPos && it.exerciseId !in members }
     var saving by remember { mutableStateOf(false) }
 
     fun save(finishExercise: Boolean) {
@@ -697,15 +717,11 @@ private fun SaveBar(
                     nextId = next.exerciseId
                     restNeeded = next.exerciseId == group.minBy { it.position }.exerciseId
                 } else if (finishExercise) {
-                    val members = group?.map { it.exerciseId }?.toSet() ?: setOf(exId)
-                    val lastPos = items.filter { it.exerciseId in members }.maxOf { it.position }
-                    val candidate = items.firstOrNull { it.position > lastPos && it.exerciseId !in members }
-                        ?: items.firstOrNull { it.exerciseId !in members && (counts[it.exerciseId] ?: 0) == 0 }
-                    if (candidate == null) {
-                        onAllDone()
+                    if (following == null) {
+                        onLastDone(items.filter { it.exerciseId !in members && (counts[it.exerciseId] ?: 0) == 0 }.map { it.exerciseId })
                         return@launch
                     }
-                    nextId = candidate.exerciseId
+                    nextId = following.exerciseId
                 }
                 val nextEx = data.exercises.firstOrNull { it.id == nextId }
                 val nextPos = items.indexOfFirst { it.exerciseId == nextId }
@@ -737,7 +753,14 @@ private fun SaveBar(
 
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick = { save(true) }, enabled = valid && !saving, modifier = Modifier.weight(1f).height(52.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
-            Text(if (group != null) "Save & end superset" else "Save & next", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                when {
+                    following == null && session.routineId != null -> "Save & finish"
+                    group != null -> "Save & end superset"
+                    else -> "Save & next"
+                },
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         Button(onClick = { save(false) }, enabled = valid && !saving, modifier = Modifier.weight(1.3f).height(52.dp)) {
             Icon(Icons.Filled.Check, null)
