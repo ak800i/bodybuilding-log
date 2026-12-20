@@ -20,7 +20,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -292,12 +297,15 @@ fun NumberStepper(
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(onClick = { onStep(-1) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Remove, "Decrease $label") }
-            OutlinedTextField(
+            val interaction = remember { MutableInteractionSource() }
+            val textStyle = style.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            // BasicTextField + outlined decoration: same look and font as OutlinedTextField, without its 56dp minimum and 16dp padding.
+            BasicTextField(
                 value = value,
                 onValueChange = { v ->
                     if (keepSelectAll && v.text == value.text && v.selection.collapsed) {
                         keepSelectAll = false
-                        return@OutlinedTextField
+                        return@BasicTextField
                     }
                     keepSelectAll = false
                     val cleaned = v.text.replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' || it == ':' }
@@ -310,11 +318,22 @@ fun NumberStepper(
                         keepSelectAll = true
                     } else if (!f.isFocused) keepSelectAll = false
                 },
-                textStyle = style.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.Bold),
+                textStyle = textStyle,
                 singleLine = true,
-                suffix = suffix?.let { { Text(it, style = MaterialTheme.typography.labelMedium) } },
                 keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-                shape = MaterialTheme.shapes.medium,
+                interactionSource = interaction,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { inner ->
+                    OutlinedTextFieldDefaults.DecorationBox(
+                        value = value.text, innerTextField = inner, enabled = true, singleLine = true,
+                        visualTransformation = VisualTransformation.None, interactionSource = interaction,
+                        suffix = suffix?.let { { Text(it, style = MaterialTheme.typography.labelMedium) } },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        container = {
+                            OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = interaction, shape = MaterialTheme.shapes.medium)
+                        },
+                    )
+                },
             )
             FilledTonalIconButton(onClick = { onStep(1) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Add, "Increase $label") }
         }

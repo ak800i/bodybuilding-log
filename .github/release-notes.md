@@ -10,6 +10,8 @@ Updates install over the previous version and keep your data. Every release is s
 In the original app, tap **Export → Backup for later restoration** and choose a folder; this writes `bbworkoutlog.db`. **Export to CSV** works too. Then open **Import / Export → Import file** in this app and pick the file. You'll see a preview before anything is written, and you can merge it with existing data or replace it.
 
 ### Highlights
+- The workout screen shows the exercise name on its own line, with "Chest · Exercise 1/5 · Set 4" underneath. Swipe left or right to move between exercises.
+- The weight and reps fields are more compact, with the same large numbers.
 - Tapping the weight, reps or another number field selects the whole number, so you can type the new value directly. Tap again to place the cursor.
 - **Save & next** scrolls back to the top so you can see the next exercise's name.
 - On the last exercise of a routine, the button now says **Save & finish** and finishes the workout in one tap. If some exercises have no sets yet, it lists them and lets you go to them, finish anyway, or keep going. It no longer jumps back to skipped exercises without telling you.

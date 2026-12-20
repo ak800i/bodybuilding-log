@@ -22,7 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -269,14 +273,27 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
                 Modifier.padding(padding),
             ) { Button(onClick = { showPicker = true }) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Add exercises") } }
         } else {
-            ExercisePane(
-                data = data, session = session, current = current, items = items, sessionSets = sessionSets,
-                routineComment = routineItems.firstOrNull { it.exerciseId == current.exerciseId }?.comment.orEmpty().ifBlank { current.comment },
-                letter = letters[current.supersetGroup], padding = padding,
-                onPrev = { items.getOrNull(items.indexOf(current) - 1)?.let { select(it.exerciseId) } },
-                onNext = { items.getOrNull(items.indexOf(current) + 1)?.let { select(it.exerciseId) } },
-                onEdit = { editing = it },
-            )
+            val currentIndex = items.indexOf(current).coerceAtLeast(0)
+            val pager = rememberPagerState(initialPage = currentIndex) { items.size }
+            // Buttons, "Save & next" and the overview move the pager; a finished swipe selects the exercise it landed on.
+            LaunchedEffect(currentIndex) { if (pager.currentPage != currentIndex) pager.animateScrollToPage(currentIndex) }
+            val latestItems by rememberUpdatedState(items)
+            LaunchedEffect(pager) {
+                snapshotFlow { pager.settledPage }.collect { p ->
+                    latestItems.getOrNull(p)?.let { if (it.exerciseId != currentId) select(it.exerciseId) }
+                }
+            }
+            HorizontalPager(pager, key = { items[it].exerciseId }) { page ->
+                val se = items[page]
+                ExercisePane(
+                    data = data, session = session, current = se, items = items, sessionSets = sessionSets,
+                    routineComment = routineItems.firstOrNull { it.exerciseId == se.exerciseId }?.comment.orEmpty().ifBlank { se.comment },
+                    letter = letters[se.supersetGroup], padding = padding,
+                    onPrev = { items.getOrNull(page - 1)?.let { select(it.exerciseId) } },
+                    onNext = { items.getOrNull(page + 1)?.let { select(it.exerciseId) } },
+                    onEdit = { editing = it },
+                )
+            }
         }
     }
 
@@ -448,9 +465,11 @@ private fun ExercisePane(
     val done = sessionSets.filter { it.exerciseId == exId }.sortedBy { it.setNumber }
     val nextSetNumber = (done.maxOfOrNull { it.setNumber } ?: 0) + 1
     val position = items.indexOf(current)
-    val title = TrainingLogic.title(
-        if (session.routineId != null) position else null, if (session.routineId != null) items.size else null, nextSetNumber, exercise?.name ?: "Exercise",
-    )
+    val subtitle = listOfNotNull(
+        bodyPart?.name,
+        if (session.routineId != null) "Exercise ${position + 1}/${items.size}" else null,
+        "Set $nextSetNumber",
+    ).joinToString(" · ")
     val draft = WorkoutDraft.forExercise(exId)
     val history = remember(data, exId) {
         val finished = data.sessions.filter { it.finished }.map { it.id }.toHashSet()
@@ -491,15 +510,8 @@ private fun ExercisePane(
             }
     }
     val today = LocalDate.now()
-    val listState = rememberLazyListState()
-    var shownId by rememberSaveable { mutableLongStateOf(exId) }
-    LaunchedEffect(exId) {
-        // Moving to another exercise (e.g. "Save & next") brings its title back into view.
-        if (shownId != exId) {
-            shownId = exId
-            listState.animateScrollToItem(0)
-        }
-    }
+    // Not saveable: the pager drops off-screen pages, so arriving at an exercise always starts at its title.
+    val listState = remember { LazyListState() }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -509,24 +521,31 @@ private fun ExercisePane(
     ) {
         item(key = "header") {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ColorDot(bodyPart?.color?.toColor() ?: MaterialTheme.colorScheme.outline, 10)
-                        Spacer(Modifier.width(6.dp))
-                        Text(bodyPart?.name ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        if (letter != null) {
-                            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.tertiaryContainer) {
-                                Text("Superset $letter", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                    }
+                Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onPrev, enabled = position > 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous exercise") }
-                        Text(
-                            title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    exercise?.name ?: "Exercise", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (letter != null) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.tertiaryContainer) {
+                                        Text("Superset $letter", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                    }
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ColorDot(bodyPart?.color?.toColor() ?: MaterialTheme.colorScheme.outline, 8)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         IconButton(onClick = onNext, enabled = position < items.lastIndex) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next exercise") }
                     }
                     if (routineComment.isNotBlank()) Text(routineComment, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, modifier = Modifier.padding(start = 12.dp))
