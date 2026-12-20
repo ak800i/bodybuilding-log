@@ -2,6 +2,7 @@ package io.github.ak800i.bodybuildinglog
 
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -36,6 +37,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private val restTimer get() = (application as BodybuildingLogApp).container.restTimer
+
+    // Seeing or touching the app acknowledges a repeating rest-over alert.
+    override fun onResume() {
+        super.onResume()
+        restTimer.acknowledge()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) restTimer.acknowledge()
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun applyWindowFlags(keepOn: Boolean, overLock: Boolean) {

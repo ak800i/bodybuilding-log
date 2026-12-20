@@ -57,6 +57,7 @@ import io.github.ak800i.bodybuildinglog.data.AppSettings
 import io.github.ak800i.bodybuildinglog.data.LengthUnit
 import io.github.ak800i.bodybuildinglog.data.ThemeMode
 import io.github.ak800i.bodybuildinglog.data.WeightUnit
+import io.github.ak800i.bodybuildinglog.timer.RestTimer
 import io.github.ak800i.bodybuildinglog.ui.Fmt
 import io.github.ak800i.bodybuildinglog.ui.LocalSettings
 import io.github.ak800i.bodybuildinglog.ui.Routes
@@ -135,6 +136,11 @@ fun SettingsScreen(nav: NavController) {
                 runCatching { ringtoneLauncher.launch(intent) }.onFailure { scope.launch { snackbar.showSnackbar("No sound picker available on this device") } }
             }
             SwitchRow("Vibrate", "Vibrate when the rest is over", settings.vibrate) { v -> update { it.copy(vibrate = v) } }
+            SwitchRow(
+                "Repeat until acknowledged", "Repeat the alert until you open the app or dismiss the notification",
+                settings.nag,
+            ) { v -> update { it.copy(nag = v) } }
+            ValueRow("Repeat every", null, Fmt.rest(settings.nagSeconds), enabled = settings.nag) { editingNumber = "nag" }
 
             Group("Statistics")
             ValueRow("1RM formula", "Used for estimated one-rep max and records", settings.formula.label) { choosing = "formula" }
@@ -236,7 +242,17 @@ fun SettingsScreen(nav: NavController) {
             onDismiss = { editingNumber = null }, keyboardType = KeyboardType.Text,
         )
     }
-    editingNumber?.takeIf { it != "long" }?.let { which ->
+    if (editingNumber == "nag") {
+        TextInputDialog(
+            "Repeat every", Fmt.clock(settings.nagSeconds.toLong()), "m:ss or seconds",
+            onConfirm = { t ->
+                parseDuration(t)?.takeIf { it in RestTimer.MIN_NAG_SECONDS..600 }?.let { sec -> update { it.copy(nagSeconds = sec) } }
+                    ?: scope.launch { snackbar.showSnackbar("Enter a time between 0:05 and 10:00") }
+            },
+            onDismiss = { editingNumber = null }, keyboardType = KeyboardType.Number,
+        )
+    }
+    editingNumber?.takeIf { it != "long" && it != "nag" }?.let { which ->
         TextInputDialog(
             if (which == "step") "Weight increment" else "Bar weight",
             Fmt.plain(if (which == "step") settings.weightStep else settings.barWeight), settings.weightUnit.label,

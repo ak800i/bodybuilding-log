@@ -10,6 +10,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.content.ContextCompat
+import io.github.ak800i.bodybuildinglog.data.AppSettings
 import io.github.ak800i.bodybuildinglog.data.Repository
 import io.github.ak800i.bodybuildinglog.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +45,22 @@ class RestTimer(
     val state: StateFlow<RestState?> = _state.asStateFlow()
     private var job: Job? = null
 
+    /** Set while the rest-over alert repeats; [Nag.count] grows with every repeat. */
+    data class Nag(val label: String, val count: Int)
+
+    private val _nag = MutableStateFlow<Nag?>(null)
+    val nag: StateFlow<Nag?> = _nag.asStateFlow()
+    private var nagJob: Job? = null
+
+    /** The user has seen that the rest is over: stop repeating the alert. */
+    fun acknowledge() {
+        nagJob?.cancel()
+        nagJob = null
+        _nag.value = null
+    }
+
     fun start(sessionId: Long, setId: Long, seconds: Int, nextLabel: String) {
+        acknowledge()
         if (seconds <= 0) return
         val now = clock()
         _state.value = RestState(sessionId, setId, seconds, now, now + seconds * 1000L, nextLabel)
@@ -74,6 +90,7 @@ class RestTimer(
      * With [planned] the selected rest is stored (auto-continue at the end of the countdown).
      */
     fun finish(planned: Boolean = false) {
+        if (!planned) acknowledge()
         val s = _state.value ?: return
         job?.cancel()
         _state.value = null
@@ -83,6 +100,7 @@ class RestTimer(
 
     /** Drops the timer without touching the stored rest (workout finished or discarded). */
     fun cancel() {
+        acknowledge()
         job?.cancel()
         _state.value = null
     }
@@ -99,10 +117,31 @@ class RestTimer(
     private suspend fun onElapsed() {
         val s = _state.value ?: return
         val prefs = settings.current()
+        alert(prefs)
+        if (prefs.nag) {
+            // The service shows the repeating alert as its own notification and stays alive (with a wake lock) for the repeats.
+            _nag.value = Nag(s.nextLabel, 0)
+            nagJob = scope.launch {
+                while (true) {
+                    delay(prefs.nagSeconds.coerceAtLeast(MIN_NAG_SECONDS) * 1000L)
+                    val n = _nag.value ?: break
+                    alert(settings.current())
+                    _nag.value = n.copy(count = n.count + 1)
+                }
+            }
+        } else {
+            RestTimerService.notifyDone(context, s.nextLabel)
+        }
+        if (prefs.autoContinue) finish(planned = true) else _state.value = s.copy(done = true)
+    }
+
+    private fun alert(prefs: AppSettings) {
         if (prefs.sound) playSound(prefs.soundUri)
         if (prefs.vibrate) vibrate()
-        RestTimerService.notifyDone(context, s.nextLabel)
-        if (prefs.autoContinue) finish(planned = true) else _state.value = s.copy(done = true)
+    }
+
+    companion object {
+        const val MIN_NAG_SECONDS = 5
     }
 
     private fun playSound(uri: String) {

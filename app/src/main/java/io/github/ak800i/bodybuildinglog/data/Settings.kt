@@ -42,6 +42,9 @@ data class AppSettings(
     val sound: Boolean = true,
     val soundUri: String = "",
     val vibrate: Boolean = true,
+    /** Repeat the rest-over alert every [nagSeconds] until the user acknowledges it. */
+    val nag: Boolean = false,
+    val nagSeconds: Int = 30,
     val keepScreenOn: Boolean = true,
     val showOnLockScreen: Boolean = false,
     val weightStep: Double = 2.5,
@@ -85,6 +88,8 @@ class SettingsStore(private val context: Context) {
         val sound = booleanPreferencesKey("sound")
         val soundUri = stringPreferencesKey("sound_uri")
         val vibrate = booleanPreferencesKey("vibrate")
+        val nag = booleanPreferencesKey("nag")
+        val nagSeconds = intPreferencesKey("nag_seconds")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
         val showOnLockScreen = booleanPreferencesKey("show_on_lock_screen")
         val weightStep = doublePreferencesKey("weight_step")
@@ -115,6 +120,8 @@ class SettingsStore(private val context: Context) {
             sound = p[K.sound] ?: d.sound,
             soundUri = p[K.soundUri] ?: d.soundUri,
             vibrate = p[K.vibrate] ?: d.vibrate,
+            nag = p[K.nag] ?: d.nag,
+            nagSeconds = p[K.nagSeconds] ?: d.nagSeconds,
             keepScreenOn = p[K.keepScreenOn] ?: d.keepScreenOn,
             showOnLockScreen = p[K.showOnLockScreen] ?: d.showOnLockScreen,
             weightStep = p[K.weightStep] ?: d.weightStep,
@@ -146,6 +153,8 @@ class SettingsStore(private val context: Context) {
             p[K.sound] = s.sound
             p[K.soundUri] = s.soundUri
             p[K.vibrate] = s.vibrate
+            p[K.nag] = s.nag
+            p[K.nagSeconds] = s.nagSeconds
             p[K.keepScreenOn] = s.keepScreenOn
             p[K.showOnLockScreen] = s.showOnLockScreen
             p[K.weightStep] = s.weightStep

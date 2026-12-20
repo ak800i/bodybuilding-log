@@ -17,6 +17,7 @@ import io.github.ak800i.bodybuildinglog.BodybuildingLogApp
 import io.github.ak800i.bodybuildinglog.MainActivity
 import io.github.ak800i.bodybuildinglog.R
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** Keeps the rest countdown alive while the app is in the background and mirrors it in a notification. */
@@ -31,23 +32,32 @@ class RestTimerService : LifecycleService() {
         when (intent?.action) {
             ACTION_SKIP -> timer.finish()
             ACTION_ADD -> timer.adjust(15)
+            ACTION_ACK -> timer.acknowledge()
         }
         // startForegroundService() requires startForeground() even if the rest already ended.
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, countdownNotification(this, timer.state.value), type())
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, foregroundNotification(timer.state.value, timer.nag.value), type())
         if (observer == null) {
             observer = lifecycleScope.launch {
-                timer.state.collect { state ->
-                    if (state == null || state.done) {
-                        stopSelfCleanly()
-                    } else {
-                        runCatching { NotificationManagerCompat.from(this@RestTimerService).notify(NOTIFICATION_ID, countdownNotification(this@RestTimerService, state)) }
-                        acquireWakeLock(state.endsAt - System.currentTimeMillis() + 30_000)
+                combine(timer.state, timer.nag, ::Pair).collect { (state, nag) ->
+                    when {
+                        nag != null -> {
+                            runCatching { NotificationManagerCompat.from(this@RestTimerService).notify(NOTIFICATION_ID, doneNotification(this@RestTimerService, nag.label, nagging = true)) }
+                            acquireWakeLock(15 * 60_000L)
+                        }
+                        state == null || state.done -> stopSelfCleanly()
+                        else -> {
+                            runCatching { NotificationManagerCompat.from(this@RestTimerService).notify(NOTIFICATION_ID, countdownNotification(this@RestTimerService, state)) }
+                            acquireWakeLock(state.endsAt - System.currentTimeMillis() + 30_000)
+                        }
                     }
                 }
             }
         }
         return START_NOT_STICKY
     }
+
+    private fun foregroundNotification(state: RestState?, nag: RestTimer.Nag?) =
+        if (nag != null) doneNotification(this, nag.label, nagging = true) else countdownNotification(this, state)
 
     private fun type() = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
 
@@ -79,6 +89,7 @@ class RestTimerService : LifecycleService() {
         private const val DONE_NOTIFICATION_ID = 2
         private const val ACTION_SKIP = "io.github.ak800i.bodybuildinglog.SKIP_REST"
         private const val ACTION_ADD = "io.github.ak800i.bodybuildinglog.ADD_REST"
+        private const val ACTION_ACK = "io.github.ak800i.bodybuildinglog.ACK_REST"
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
@@ -98,18 +109,32 @@ class RestTimerService : LifecycleService() {
         }
 
         fun notifyDone(context: Context, nextLabel: String) {
-            val n = NotificationCompat.Builder(context, CHANNEL_DONE)
+            runCatching { NotificationManagerCompat.from(context).notify(DONE_NOTIFICATION_ID, doneNotification(context, nextLabel, nagging = false)) }
+        }
+
+        /**
+         * While [nagging] this is the service's foreground notification: re-posting it peeks it again,
+         * and tapping, swiping or "Stop" acknowledges it.
+         */
+        private fun doneNotification(context: Context, nextLabel: String, nagging: Boolean) =
+            NotificationCompat.Builder(context, CHANNEL_DONE)
                 .setSmallIcon(R.drawable.ic_stat_alert)
                 .setContentTitle(context.getString(R.string.rest_over))
                 .setContentText(nextLabel)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setAutoCancel(true)
-                .setTimeoutAfter(60_000)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp(context))
+                .apply {
+                    if (nagging) {
+                        setDeleteIntent(action(context, ACTION_ACK, 3))
+                        addAction(0, context.getString(R.string.stop_reminders), action(context, ACTION_ACK, 3))
+                    } else {
+                        setAutoCancel(true)
+                        setTimeoutAfter(60_000)
+                    }
+                }
                 .build()
-            runCatching { NotificationManagerCompat.from(context).notify(DONE_NOTIFICATION_ID, n) }
-        }
 
         fun clearDone(context: Context) = NotificationManagerCompat.from(context).cancel(DONE_NOTIFICATION_ID)
 

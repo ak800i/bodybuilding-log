@@ -14,6 +14,7 @@ In the original app, tap **Export → Backup for later restoration** and choose 
 - **Save & next** scrolls back to the top so you can see the next exercise's name.
 - On the last exercise of a routine, the button now says **Save & finish** and finishes the workout in one tap. If some exercises have no sets yet, it lists them and lets you go to them, finish anyway, or keep going. It no longer jumps back to skipped exercises without telling you.
 - The **Rest is over** notification now shows an exclamation mark instead of a stopwatch.
+- New **Settings → Rest timer → Repeat until acknowledged** (off by default): the rest-over sound, vibration and notification repeat every 30 s (adjustable) until you open or touch the app, tap **Stop**, or dismiss the notification.
 - **Weight** or **Added weight** now appears above **Reps** when logging a set or editing it in a workout or in History.
 - On the workout screen, **This workout** and each **History** card show sets from last to first, keeping their original numbers.
 - The workout keyboard no longer reopens after choosing a rest duration or returning to the app; tap an input to type.
