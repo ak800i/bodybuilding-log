@@ -152,6 +152,7 @@ fun HomeScreen(nav: NavController) {
                         title = "Last workouts",
                         action = { TextButton(onClick = { nav.openTab(Routes.HISTORY) }) { Text("History") } },
                         contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 16.dp, bottom = 8.dp),
+                        titleInset = 16.dp,
                     ) {
                         val today = LocalDate.now()
                         val bodyParts = data.bodyParts.associateBy { it.id }

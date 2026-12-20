@@ -619,7 +619,7 @@ private fun ExercisePane(
         }
         if (done.isNotEmpty()) {
             item(key = "done") {
-                SectionCard(title = "This workout", subtitle = "Tap a set to edit or delete it", contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 16.dp, bottom = 8.dp)) {
+                SectionCard(title = "This workout", subtitle = "Tap a set to edit or delete it", contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 16.dp, bottom = 8.dp), titleInset = 16.dp) {
                     done.asReversed().forEach { s -> SetLine(s, type, unit, Modifier.clickable { onEdit(s) }.padding(horizontal = 16.dp, vertical = 8.dp)) }
                 }
             }

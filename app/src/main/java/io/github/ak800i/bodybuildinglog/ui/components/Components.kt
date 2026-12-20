@@ -72,6 +72,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ak800i.bodybuildinglog.AppContainer
 import java.time.Instant
@@ -121,6 +122,8 @@ fun SectionCard(
     subtitle: String? = null,
     action: (@Composable () -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    /** Extra horizontal inset for the title when [contentPadding] has none, e.g. for full-width clickable rows. */
+    titleInset: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
@@ -130,7 +133,7 @@ fun SectionCard(
     ) {
         Column(Modifier.padding(contentPadding)) {
             if (title != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(horizontal = titleInset), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.titleMedium)
                         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
