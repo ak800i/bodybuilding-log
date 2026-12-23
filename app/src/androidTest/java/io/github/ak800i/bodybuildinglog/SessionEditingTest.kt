@@ -50,6 +50,20 @@ class SessionEditingTest {
     }
 
     @Test
+    fun skippingStoresTheReasonAndLoggingASetClearsIt() = runBlocking {
+        repo.setSkipped(2, 1, "  sore elbow ")
+        assertEquals("sore elbow", repo.snapshot().sessionExercises.single { it.sessionId == 2L }.skipReason)
+
+        repo.setSkipped(2, 1, null)
+        assertEquals(null, repo.snapshot().sessionExercises.single { it.sessionId == 2L }.skipReason)
+
+        repo.setSkipped(2, 1, "")
+        assertTrue(repo.snapshot().sessionExercises.single { it.sessionId == 2L }.skipped)
+        repo.logSet(2, 1, 60.0, 5, 0, 0, "")
+        assertEquals(null, repo.snapshot().sessionExercises.single { it.sessionId == 2L }.skipReason)
+    }
+
+    @Test
     fun reorderingSetsChangesOnlyTheirNumbersAndRejectsForeignOrDuplicateIds() = runBlocking {
         repo.reorderSets(1, 1, listOf(3, 1, 2))
         val saved = repo.snapshot()

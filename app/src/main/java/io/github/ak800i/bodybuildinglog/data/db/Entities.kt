@@ -60,6 +60,7 @@ data class SessionExerciseEntity(
     val position: Int,
     val supersetGroup: Long = 0,
     val comment: String = "",
+    val skipReason: String? = null,
 )
 
 @Entity(tableName = "sets", indices = [Index("sessionId"), Index("exerciseId")])

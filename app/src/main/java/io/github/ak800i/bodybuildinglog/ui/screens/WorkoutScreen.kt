@@ -101,6 +101,7 @@ import io.github.ak800i.bodybuildinglog.ui.components.LoadingBox
 import io.github.ak800i.bodybuildinglog.ui.components.LocalContainer
 import io.github.ak800i.bodybuildinglog.ui.components.NumberStepper
 import io.github.ak800i.bodybuildinglog.ui.components.SectionCard
+import io.github.ak800i.bodybuildinglog.ui.components.TextInputDialog
 import io.github.ak800i.bodybuildinglog.ui.components.SetEditDialog
 import io.github.ak800i.bodybuildinglog.ui.components.rememberUiScope
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
@@ -184,6 +185,7 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var lastDone by remember { mutableStateOf<List<Long>?>(null) }
+    var skipping by remember { mutableStateOf<Long?>(null) }
     var editing by remember { mutableStateOf<LoggedSet?>(null) }
     var removing by remember { mutableStateOf<Long?>(null) }
     var restRequest by remember { mutableStateOf<RestRequest?>(null) }
@@ -234,6 +236,18 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(text = { Text("Add exercises") }, onClick = { menu = false; showPicker = true })
                         DropdownMenuItem(text = { Text("Replace exercise") }, enabled = current != null, onClick = { menu = false; replacing = true })
+                        if (current?.skipped == true) {
+                            DropdownMenuItem(text = { Text("Undo skip") }, onClick = {
+                                menu = false
+                                scope.launch { container.repo.setSkipped(session.id, current.exerciseId, null) }
+                            })
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text("Skip exercise") },
+                                enabled = current != null && (setCounts[current.exerciseId] ?: 0) == 0,
+                                onClick = { menu = false; skipping = current?.exerciseId },
+                            )
+                        }
                         val lastOfCurrent = sessionSets.filter { it.exerciseId == current?.exerciseId }.maxByOrNull { it.setNumber }
                         DropdownMenuItem(text = { Text("Delete last set") }, enabled = lastOfCurrent != null, onClick = {
                             menu = false
@@ -393,6 +407,21 @@ private fun WorkoutContent(nav: NavController, data: DataBundle, session: Sessio
             onDismiss = { confirmDiscard = false }, destructive = true,
         )
     }
+    skipping?.let { exId ->
+        TextInputDialog(
+            "Skip ${exercises[exId]?.name ?: "exercise"}?", "", "Reason (optional)",
+            onConfirm = { reason ->
+                scope.launch {
+                    container.repo.setSkipped(session.id, exId, reason)
+                    val me = items.firstOrNull { it.exerciseId == exId } ?: return@launch
+                    val next = items.firstOrNull { it.position > me.position && !it.skipped }
+                    if (next != null) select(next.exerciseId)
+                    else lastDone = items.filter { it.exerciseId != exId && !it.skipped && (setCounts[it.exerciseId] ?: 0) == 0 }.map { it.exerciseId }
+                }
+            },
+            onDismiss = { skipping = null }, confirm = "Skip", allowBlank = true,
+        )
+    }
     lastDone?.let { skipped ->
         if (skipped.isEmpty()) {
             AlertDialog(
@@ -499,14 +528,19 @@ private fun ExercisePane(
     var sameRoutine by rememberSaveable { mutableStateOf(false) }
     val past = remember(data, exId, heaviestOnly, sameRoutine) {
         val byId = data.sessions.associateBy { it.id }
-        history.filter { it.sessionId != session.id }.groupBy { it.sessionId }
-            .mapNotNull { (sid, sets) -> byId[sid]?.let { it to sets.sortedBy { s -> s.setNumber } } }
+        val skippedIn = data.sessionExercises.filter { it.exerciseId == exId && it.skipped && it.sessionId != session.id }
+            .associate { it.sessionId to it.skipReason }
+        val withSets = history.filter { it.sessionId != session.id }.groupBy { it.sessionId }
+        (withSets.keys + skippedIn.keys.filter { byId[it]?.finished == true })
+            .mapNotNull { sid -> byId[sid]?.let { s -> Triple(s, withSets[sid].orEmpty().sortedBy { it.setNumber }, skippedIn[sid]) } }
             .filter { !sameRoutine || it.first.routineId == session.routineId }
+            .filter { !heaviestOnly || it.second.isNotEmpty() }
             .sortedByDescending { it.first.startTime }
             .take(25)
-            .map { (s, sets) ->
+            .map { (s, sets, skip) ->
+                if (sets.isEmpty()) return@map Triple(s, sets, skip)
                 val top = if (type == ExerciseType.TIME) sets.maxOf { it.durationSeconds }.toDouble() else sets.maxOf { it.weight }
-                s to if (heaviestOnly) sets.filter { (if (type == ExerciseType.TIME) it.durationSeconds.toDouble() else it.weight) == top } else sets
+                Triple(s, if (heaviestOnly) sets.filter { (if (type == ExerciseType.TIME) it.durationSeconds.toDouble() else it.weight) == top } else sets, skip)
             }
     }
     val today = LocalDate.now()
@@ -547,6 +581,12 @@ private fun ExercisePane(
                             }
                         }
                         IconButton(onClick = onNext, enabled = position < items.lastIndex) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next exercise") }
+                    }
+                    if (current.skipped) {
+                        Text(
+                            skipLabel(current.skipReason), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(start = 12.dp),
+                        )
                     }
                     if (routineComment.isNotBlank()) Text(routineComment, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, modifier = Modifier.padding(start = 12.dp))
                     if (!exercise?.notes.isNullOrBlank()) Text(exercise!!.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
@@ -640,7 +680,7 @@ private fun ExercisePane(
                 )
             }
         }
-        items(past, key = { "p${it.first.id}" }) { (s, sets) ->
+        items(past, key = { "p${it.first.id}" }) { (s, sets, skip) ->
             SectionCard(contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 12.dp, bottom = 6.dp)) {
                 Text(
                     "${Fmt.dateLong(s.startTime)} · ${TrainingLogic.relativeDay(Fmt.date(s.startTime), today)}",
@@ -648,6 +688,12 @@ private fun ExercisePane(
                 )
                 Text(s.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
                 Spacer(Modifier.height(4.dp))
+                if (sets.isEmpty()) {
+                    Text(
+                        skipLabel(skip), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
                 sets.asReversed().forEach { SetLine(it, type, unit, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             }
         }
@@ -705,7 +751,7 @@ private fun SaveBar(
     val group = items.filter { current.supersetGroup != 0L && it.supersetGroup == current.supersetGroup }.takeIf { it.size > 1 }
     val members = group?.map { it.exerciseId }?.toSet() ?: setOf(exId)
     val lastPos = items.filter { it.exerciseId in members }.maxOf { it.position }
-    val following = items.firstOrNull { it.position > lastPos && it.exerciseId !in members }
+    val following = items.firstOrNull { it.position > lastPos && it.exerciseId !in members && !it.skipped }
     var saving by remember { mutableStateOf(false) }
 
     fun save(finishExercise: Boolean) {
@@ -737,7 +783,7 @@ private fun SaveBar(
                     restNeeded = next.exerciseId == group.minBy { it.position }.exerciseId
                 } else if (finishExercise) {
                     if (following == null) {
-                        onLastDone(items.filter { it.exerciseId !in members && (counts[it.exerciseId] ?: 0) == 0 }.map { it.exerciseId })
+                        onLastDone(items.filter { it.exerciseId !in members && !it.skipped && (counts[it.exerciseId] ?: 0) == 0 }.map { it.exerciseId })
                         return@launch
                     }
                     nextId = following.exerciseId

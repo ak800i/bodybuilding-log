@@ -30,6 +30,15 @@ class JsonBackupTest {
     }
 
     @Test
+    fun skippedExerciseAndReasonSurviveRoundTripAndOldBackupsReadAsNotSkipped() {
+        val skipped = bundle.copy(sessionExercises = listOf(SessionExercise(1, 1, 1, 0, skipReason = "shoulder hurts"), SessionExercise(2, 1, 1, 1, skipReason = "")))
+        assertEquals(skipped, JsonBackup.decode(JsonBackup.encode(skipped, exportedAt = 1L)))
+
+        val old = JsonBackup.encode(bundle, exportedAt = 1L).replace(",\"skipReason\":null", "")
+        assertEquals(null, JsonBackup.decode(old).sessionExercises.single().skipReason)
+    }
+
+    @Test
     fun rejectsForeignJson() {
         assertThrows(InvalidBackupException::class.java) { JsonBackup.decode("{\"hello\":1}") }
         assertThrows(InvalidBackupException::class.java) { JsonBackup.decode("not json") }

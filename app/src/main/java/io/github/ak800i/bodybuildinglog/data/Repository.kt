@@ -193,6 +193,11 @@ class Repository(private val db: AppDatabase, scope: CoroutineScope, private val
         dao.updateSessionExercises(dao.sessionExercisesOf(sessionId).filter { it.exerciseId in exerciseIds }.map { it.copy(supersetGroup = group) })
     }
 
+    /** Marks an exercise of this workout as skipped with an optional [reason], or clears the skip when [reason] is null. */
+    suspend fun setSkipped(sessionId: Long, exerciseId: Long, reason: String?) = db.withTransaction {
+        dao.updateSessionExercises(dao.sessionExercisesOf(sessionId).filter { it.exerciseId == exerciseId }.map { it.copy(skipReason = reason?.trim()) })
+    }
+
     /** Replaces an exercise in this session without changing its sets' values or timestamps. */
     suspend fun replaceSessionExercise(sessionId: Long, from: Long, to: Long) = db.withTransaction {
         if (from == to) return@withTransaction
@@ -219,6 +224,9 @@ class Repository(private val db: AppDatabase, scope: CoroutineScope, private val
             dao.insertSessionExercise(SessionExerciseEntity(sessionId = sessionId, exerciseId = exerciseId, position = (se.maxOfOrNull { it.position } ?: -1) + 1))
         }
         val group = se.firstOrNull { it.exerciseId == exerciseId }?.supersetGroup ?: 0
+        // Logging a set means the exercise was done after all.
+        se.filter { it.exerciseId == exerciseId && it.skipReason != null }.takeIf { it.isNotEmpty() }
+            ?.let { dao.updateSessionExercises(it.map { e -> e.copy(skipReason = null) }) }
         val number = (dao.setsOfIn(sessionId, exerciseId).maxOfOrNull { it.setNumber } ?: 0) + 1
         val entity = SetEntity(
             sessionId = sessionId, exerciseId = exerciseId, setNumber = number, weight = weight, reps = reps,

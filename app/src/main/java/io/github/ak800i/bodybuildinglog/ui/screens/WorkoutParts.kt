@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +73,7 @@ import io.github.ak800i.bodybuildinglog.data.WeightUnit
 import io.github.ak800i.bodybuildinglog.timer.RestState
 import io.github.ak800i.bodybuildinglog.ui.Fmt
 import io.github.ak800i.bodybuildinglog.ui.components.ColorDot
+import io.github.ak800i.bodybuildinglog.ui.components.SectionCard
 import io.github.ak800i.bodybuildinglog.ui.components.NumberStepper
 import io.github.ak800i.bodybuildinglog.ui.components.toColor
 import kotlinx.coroutines.delay
@@ -240,8 +242,16 @@ fun OverviewSheet(
                             )
                             val n = setCounts[se.exerciseId] ?: 0
                             Text(
-                                listOfNotNull(letters[se.supersetGroup]?.let { "Superset $it" }, if (n == 0) "no sets yet" else "$n set${if (n == 1) "" else "s"}").joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                listOfNotNull(
+                                    letters[se.supersetGroup]?.let { "Superset $it" },
+                                    when {
+                                        n > 0 -> "$n set${if (n == 1) "" else "s"}"
+                                        se.skipReason != null -> skipLabel(se.skipReason)
+                                        else -> "no sets yet"
+                                    },
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (n == 0 && se.skipped) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (!selecting) {
@@ -263,6 +273,31 @@ fun OverviewSheet(
                     }
                 } else {
                     Button(onClick = onAdd) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Add exercises") }
+                }
+            }
+        }
+    }
+}
+
+/** "Skipped" or "Skipped · reason". */
+fun skipLabel(reason: String?): String = if (reason.isNullOrBlank()) "Skipped" else "Skipped · ${reason.trim()}"
+
+/** Exercises of a workout that were skipped and have no sets, with their reasons, for history and summary cards. */
+@Composable
+fun SkippedCard(skipped: List<SessionExercise>, exercises: Map<Long, Exercise>, bodyParts: Map<Long, BodyPart>) {
+    if (skipped.isEmpty()) return
+    SectionCard(title = "Skipped") {
+        skipped.forEachIndexed { i, se ->
+            val ex = exercises[se.exerciseId]
+            if (i > 0) Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ColorDot(bodyParts[ex?.bodyPartId]?.color?.toColor() ?: MaterialTheme.colorScheme.outline, 10)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(ex?.name ?: "Exercise", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    se.skipReason?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }

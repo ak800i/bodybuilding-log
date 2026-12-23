@@ -74,7 +74,11 @@ data class SessionExercise(
     val position: Int,
     val supersetGroup: Long = 0,
     val comment: String = "",
-)
+    /** Non-null when the exercise was skipped in this workout; the text is the optional reason (may be empty). */
+    val skipReason: String? = null,
+) {
+    val skipped: Boolean get() = skipReason != null
+}
 
 @Serializable
 data class LoggedSet(

@@ -393,6 +393,8 @@ fun SessionDetailScreen(nav: NavController, sessionId: Long) {
                     list.sortedBy { it.setNumber }.forEach { SetLine(it, type, unit, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 }
             }
+            val skipped = data.sessionExercises.filter { it.sessionId == sessionId && it.skipped && it.exerciseId !in grouped.map { g -> g.key } }.sortedBy { it.position }
+            if (skipped.isNotEmpty()) item(key = "skipped") { SkippedCard(skipped, exercises, bodyParts) }
         }
     }
     if (confirmDelete) {

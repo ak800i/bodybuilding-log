@@ -248,6 +248,7 @@ fun TextInputDialog(
     onDismiss: () -> Unit,
     confirm: String = "Save",
     keyboardType: KeyboardType = KeyboardType.Text,
+    allowBlank: Boolean = false,
 ) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
@@ -259,7 +260,7 @@ fun TextInputDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType), modifier = Modifier.fillMaxWidth(),
             )
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text.trim()); onDismiss() }, enabled = text.isNotBlank()) { Text(confirm) } },
+        confirmButton = { TextButton(onClick = { onConfirm(text.trim()); onDismiss() }, enabled = allowBlank || text.isNotBlank()) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

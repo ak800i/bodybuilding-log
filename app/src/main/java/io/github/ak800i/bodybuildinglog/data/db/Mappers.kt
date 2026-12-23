@@ -19,8 +19,8 @@ fun RoutineExercise.toEntity() = RoutineExerciseEntity(id, routineId, exerciseId
 fun SessionEntity.toModel() = Session(id, routineId, title, startTime, durationSeconds, finished, notes)
 fun Session.toEntity() = SessionEntity(id, routineId, title, startTime, durationSeconds, finished, notes)
 
-fun SessionExerciseEntity.toModel() = SessionExercise(id, sessionId, exerciseId, position, supersetGroup, comment)
-fun SessionExercise.toEntity() = SessionExerciseEntity(id, sessionId, exerciseId, position, supersetGroup, comment)
+fun SessionExerciseEntity.toModel() = SessionExercise(id, sessionId, exerciseId, position, supersetGroup, comment, skipReason)
+fun SessionExercise.toEntity() = SessionExerciseEntity(id, sessionId, exerciseId, position, supersetGroup, comment, skipReason)
 
 fun SetEntity.toModel() = LoggedSet(
     id, sessionId, exerciseId, setNumber, weight, reps, durationSeconds, restSeconds, timestamp, difficulty, notes, supersetGroup,

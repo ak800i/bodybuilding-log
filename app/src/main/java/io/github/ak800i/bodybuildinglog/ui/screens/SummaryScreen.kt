@@ -209,6 +209,10 @@ fun SummaryContent(s: SessionSummary, data: DataBundle, unit: WeightUnit) {
             )
         }
     }
+    SkippedCard(
+        data.sessionExercises.filter { it.sessionId == s.session.id && it.skipped && it.exerciseId !in sets.map { set -> set.exerciseId } }.sortedBy { it.position },
+        exercises, bodyParts,
+    )
 }
 
 @Composable
