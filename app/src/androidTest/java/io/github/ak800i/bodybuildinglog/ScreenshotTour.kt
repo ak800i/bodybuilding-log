@@ -1,5 +1,6 @@
 package io.github.ak800i.bodybuildinglog
 
+import androidx.compose.ui.test.hasTestTag
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Build
@@ -475,6 +476,8 @@ class ScreenshotTour {
         assertTrue("The add action must remain above the open keyboard", actionBottom < screenHeight * 0.7f)
         back()
         waitText("Add 1 exercise")
+        val restingBottom = compose.onNodeWithText("Add 1 exercise").fetchSemanticsNode().boundsInWindow.bottom
+        assertTrue("The add action must be fully on screen", restingBottom <= screenHeight)
         shot("picker-selected-confirm-visible")
         click("Add 1 exercise")
         waitText("Rows technogym")
@@ -576,7 +579,7 @@ class ScreenshotTour {
         scrollToKey(103L)
         clickDesc("Set #2 options: Press")
         click("Change exercise for this set")
-        compose.onAllNodes(hasText("Curl") and hasAnyAncestor(isDialog()))[0].performClick()
+        compose.onAllNodes(hasText("Curl") and hasAnyAncestor(hasTestTag("exercise-picker")))[0].performClick()
         compose.waitForIdle()
         compose.waitUntil(10_000) { snapshot().sets.first { it.id == 1L }.exerciseId == 102L }
         requireNotNull(scenario).recreate()

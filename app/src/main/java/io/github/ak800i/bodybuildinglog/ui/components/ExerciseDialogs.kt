@@ -9,8 +9,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,8 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.ak800i.bblog.core.model.BodyPart
 import io.github.ak800i.bblog.core.model.DataBundle
 import io.github.ak800i.bblog.core.model.Exercise
@@ -88,9 +91,12 @@ fun ExercisePickerDialog(
         data.sets.groupBy { it.exerciseId }.mapValues { (_, v) -> v.maxOf { sessionStart[it.sessionId] ?: it.timestamp } }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize().imePadding().navigationBarsPadding(), color = MaterialTheme.colorScheme.surface) {
+    FullScreenOverlay(onDismiss = onDismiss) {
+        // Edge-to-edge like the rest of the app: the bottom action sits above the navigation bar and the keyboard.
+        val bottomInsets = WindowInsets.ime.union(WindowInsets.navigationBars)
+        Surface(Modifier.fillMaxSize().testTag("exercise-picker"), color = MaterialTheme.colorScheme.surface) {
             Scaffold(
+                contentWindowInsets = WindowInsets(0),
                 topBar = {
                     TopAppBar(
                         title = { Text(title) },
@@ -104,9 +110,11 @@ fun ExercisePickerDialog(
                             Button(
                                 onClick = { onPicked(checked.toList()); onDismiss() },
                                 enabled = checked.isNotEmpty(),
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                modifier = Modifier.fillMaxWidth().windowInsetsPadding(bottomInsets).padding(16.dp),
                             ) { Text(if (checked.isEmpty()) "Select exercises" else "Add ${checked.size} exercise" + if (checked.size == 1) "" else "s") }
                         }
+                    } else {
+                        Spacer(Modifier.windowInsetsBottomHeight(bottomInsets))
                     }
                 },
             ) { padding ->

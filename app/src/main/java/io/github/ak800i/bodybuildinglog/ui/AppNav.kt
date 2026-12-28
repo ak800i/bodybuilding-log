@@ -1,5 +1,11 @@
 package io.github.ak800i.bodybuildinglog.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.ak800i.bodybuildinglog.ui.components.LocalOverlayHost
+import io.github.ak800i.bodybuildinglog.ui.components.OverlayHost
+import io.github.ak800i.bodybuildinglog.ui.components.OverlayLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -123,6 +129,9 @@ fun AppNav() {
         }
     }
 
+    val overlay = remember { OverlayHost() }
+    CompositionLocalProvider(LocalOverlayHost provides overlay) {
+    Box(Modifier.fillMaxSize()) {
     androidx.compose.material3.Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -189,6 +198,9 @@ fun AppNav() {
             composable(Routes.SETTINGS) { SettingsScreen(nav) }
             composable(Routes.DATA) { DataScreen(nav) }
         }
+    }
+    OverlayLayer(overlay)
+    }
     }
 
     resumePrompt?.let { s ->
