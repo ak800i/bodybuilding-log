@@ -477,7 +477,9 @@ class ScreenshotTour {
         back()
         waitText("Add 1 exercise")
         val restingBottom = compose.onNodeWithText("Add 1 exercise").fetchSemanticsNode().boundsInWindow.bottom
-        assertTrue("The add action must be fully on screen", restingBottom <= screenHeight)
+        var windowHeight = 0
+        requireNotNull(scenario).onActivity { windowHeight = it.window.decorView.height }
+        assertTrue("The add action must be fully inside the window ($restingBottom > $windowHeight)", restingBottom <= windowHeight)
         shot("picker-selected-confirm-visible")
         click("Add 1 exercise")
         waitText("Rows technogym")
